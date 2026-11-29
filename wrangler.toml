@@ -1,0 +1,12 @@
+name = "mw-proxy"
+main = "cloudflare/worker.mjs"
+compatibility_date = "2025-01-01"
+
+# 变量请在 Cloudflare 控制台设置（Settings → Variables and Secrets）：
+#   SUPABASE_URL  = https://<你的 ref>.supabase.co
+#   SUPABASE_KEY  = <anon public key>
+# 可选：
+#   PROXY_TOKEN   = <自定义令牌>
+
+[observability]
+enabled = true
