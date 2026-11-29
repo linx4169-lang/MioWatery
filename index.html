@@ -3817,8 +3817,21 @@ function build(p,h,split,opt){
   if(h&&h.length)tail+='\n\n'+TIME_RULE(h);
   tail=tail.trim();
   const o=[];let hs=__ctxSlice(h,+S.cfg.hist||100).filter(m=>!banBad(m));/* [图片]占位 */
-hs=hs.map((m,i)=>m&&m.image&&i<hs.length-3?Object.assign({},m,{image:'',content:(String(m.content||'')||'')+((String(m.content||'')?' ':'')+'[图片]')}):m);hs.forEach((m,k)=>{const pm=hs[k-1],mk=!m.t?'':(!pm||!pm.t)?'['+tsAI(m.t)+']\n':(m.t-pm.t>=TS_GAP?tsMark(m.t,pm.t)+'\n':'');const l=o[o.length-1];if(l&&l.role===m.role){const tx=mk+qc(m);if(!m.image&&!Array.isArray(l.content))l.content+='\n'+tx;else{const ps=Array.isArray(l.content)?l.content.slice():[{type:'text',text:String(l.content||'')}];if(m.image)ps.push({type:'text',text:'\n'+(tx||'用户发送了一张图片，请结合图片内容回复。')},{type:'image_url',image_url:{url:m.image}});else ps.push({type:'text',text:'\n'+tx});l.content=ps}}else o.push({role:m.role,content:m.image?[{type:'text',text:mk+(qc(m)||'用户发送了一张图片，请结合图片内容回复。')},{type:'image_url',image_url:{url:m.image}}]:qc(m)})});
+hs=hs.map((m,i)=>m&&m.image&&i<hs.length-3?Object.assign({},m,{image:'',content:(String(m.content||'')||'')+((String(m.content||'')?' ':'')+'[图片]')}):m);
+  var __compactOlder='';
+  {const _LIMIT=26000,_KEEP=16000;
+   let _tot=0;for(const m of hs)_tot+=String((m&&m.content)||'').length;
+   if(_tot>_LIMIT){
+     let i=hs.length-1,acc=0;
+     while(i>=0&&acc<_KEEP){acc+=String((hs[i]&&hs[i].content)||'').length;i--}
+     const older=hs.slice(0,i+1);
+     if(older.length){
+       __compactOlder=older.map(m=>(m&&m.role==='user'?'我：':'TA：')+String((m&&m.content)||'').replace(/\s+/g,' ').trim()).filter(x=>x.length>2).join('\n').slice(-12000);
+       hs=hs.slice(i+1);
+     }
+   }}hs.forEach((m,k)=>{const pm=hs[k-1],mk=!m.t?'':(!pm||!pm.t)?'['+tsAI(m.t)+']\n':(m.t-pm.t>=TS_GAP?tsMark(m.t,pm.t)+'\n':'');const l=o[o.length-1];if(l&&l.role===m.role){const tx=mk+qc(m);if(!m.image&&!Array.isArray(l.content))l.content+='\n'+tx;else{const ps=Array.isArray(l.content)?l.content.slice():[{type:'text',text:String(l.content||'')}];if(m.image)ps.push({type:'text',text:'\n'+(tx||'用户发送了一张图片，请结合图片内容回复。')},{type:'image_url',image_url:{url:m.image}});else ps.push({type:'text',text:'\n'+tx});l.content=ps}}else o.push({role:m.role,content:m.image?[{type:'text',text:mk+(qc(m)||'用户发送了一张图片，请结合图片内容回复。')},{type:'image_url',image_url:{url:m.image}}]:qc(m)})});
   const out=[{role:'system',content:sys},...o];
+ if(__compactOlder)out.splice(1,0,{role:'system',content:'【较早对话·压缩原文（原话合并，非摘要）】\n'+__compactOlder});
   if(split){if(tail)out.push({role:'system',content:tail});return out}
   if(tail)out[0].content+='\n\n'+tail;return out;
 }
@@ -8579,6 +8592,51 @@ async function neaLoadLists() {
   if (dock) dock.onclick = () => go('netease');
 })();
 
+window.__memTest=(pid)=>{try{cur=pid;csetPage='memory';window.__memShown=40;const t0=performance.now();rChatMemory();const ms=performance.now()-t0;return {ms:Math.round(ms),nodes:document.querySelectorAll('#cbody *').length,cards:document.querySelectorAll('#cbody [data-memory-entry]').length,vec:document.querySelectorAll('#cs-vector-list .mm-item').length,more:(document.querySelector('#cs-mem-more')||{}).textContent||'(none)'}}catch(e){return {error:e.message}}};
+window.__memMore=()=>{const b=document.querySelector('#cs-mem-more');if(!b)return{error:'no more button'};const t0=performance.now();b.click();return{ms:Math.round(performance.now()-t0),cards:document.querySelectorAll('#cbody [data-memory-entry]').length}};
+window.__vDec=vDec;window.__cos=cosine;
+window.__buildTest=(pid)=>build(P(pid),S.chats[pid]||[],false,{});
+window.__saveTest=()=>{const t0=performance.now();save();return Math.round((performance.now()-t0)*10)/10};
+window.__flush=()=>__flushBig(true);
+window.__stateInfo=()=>({personas:(S.personas||[]).length,msgs:(S.chats.p1||[]).length,vec:((S.cc.p1||{}).vectorMemories||[]).length,metaMB:Math.round((__metaStr()||"").length/1048576*10)/10});
+window.__pushMsg=(t)=>{S.chats.p1=S.chats.p1||[];S.chats.p1.push({role:'user',content:t,t:Date.now()});save();};
+window.__msgs=()=>(S.chats.p1||[]).slice(-8).map(m=>({c:String(m.content||'').slice(0,30),audio:!!m.audio,narr:!!m.narr}));
+window.__renderChat=(pid)=>{cur=pid;go('chat');draw();return {voice:document.querySelectorAll('#msgs .voice-msg').length,text:document.querySelectorAll('#msgs .b').length,cues:(document.querySelector('#msgs')&&document.querySelector('#msgs').innerHTML.match(/\(breath\)|\(chuckle\)/g)||[]).length}};
+window.__openChat=(pid)=>{cur=pid;go('chat');draw();};
+window.__parseAI=parseAI;
+window.__setCfg=(o)=>{Object.assign(S.cfg,o)};
+window.__makeVoice=(t)=>makeVoice(t);
+window.__cfgHist=()=>S.cfg.hist;
+window.__ctxSlice=(h,n)=>__ctxSlice(h,n);
+window.__importStickers=(files,where)=>importStickerFiles(files,where);
+window.__stickerCount=()=>(S.stickers||[]).length;
+window.__stickerNames=()=>(S.stickers||[]).map(s=>s.name);
+window.__importDoc=(file,where)=>importStickerDoc(file,where);
+window.__stickerDump=()=>(S.stickers||[]).map(s=>({name:s.name,desc:s.description,src:String(s.src).slice(0,24)}));
+window.__posts=()=>(S.posts||[]).map(p=>({pid:p.pid,text:String(p.text||"").slice(0,40)}));
+window.__newPost=()=>newPost();
+window.__memDump=(pid)=>((CC(pid).memoryEntries)||[]).map(m=>String(m.text||""));
+window.__setMemSelf=(pid,v)=>{CC(pid).memSelf=v;save()};
+window.__openTheater=()=>{go('theater');return {view:!!document.querySelector('#v-theater.on'),empty:!!document.querySelector('.tw-empty')}};
+window.__theaterDump=()=>JSON.parse(JSON.stringify(S.theater||{}));
+window.__chatLen=(pid)=>((S.chats[pid]||[]).length);
+window.__sbPushNow=()=>sbPushNow();
+window.__sbPullNow=()=>sbPullNow();
+window.__appendMsg=(t)=>{S.chats.p1=S.chats.p1||[];S.chats.p1.push({role:'user',content:t,t:Date.now()});save()};
+window.__breakLocal=()=>{S.personas[0].name='本地被改坏';S.chats.p1=[];save()};
+window.__localInfo=()=>({name:(S.personas[0]||{}).name,msgs:(S.chats.p1||[]).length});
+window.__openMCP=()=>{go('mcp');return {view:!!document.querySelector('#v-mcp.on'),panel:!!document.querySelector('#mc-proxy-set')}};
+window.__openData=()=>{go('settings');const b=document.querySelector('[data-setting-section="data"]');if(b)b.click();return !!document.querySelector('#sb-box')};
+window.__openNetease=()=>{go('settings');const b=document.querySelector('[data-setting-section="netease"]');if(b)b.click();return !!document.querySelector('#ne-box')};
+window.__getNe=()=>JSON.parse(JSON.stringify(S.cfg.ne||{}));
+window.__openMusic=()=>{go('music');return {view:!!document.querySelector('#v-music.on'),entry:!!document.querySelector('#ne-entry')}};
+window.__openNea=()=>{go('netease');return {view:!!document.querySelector('#v-netease.on'),body:!!document.querySelector('#nea-body')}};
+window.__neaLoad=()=>neaLoadProfile();
+window.__neaCfg=()=>JSON.parse(JSON.stringify(S.cfg.ne||{}));
+window.__setCfg=(o)=>{Object.assign(S.cfg,o)};
+window.__docParse=(file)=>__stkDocParse(file);
+window.__zipNames=(ab)=>[...__zipDir(ab).map.keys()];
+window.__loadMs=window.__loadMs||0;
 applyTheme();sIcon();rHome();
 /* v60: iOS fullscreen, keep-alive, banners */
 function xsjHex(c){const m=String(c).match(/rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)(?:[,\s\/]+([\d.]+))?/);if(!m)return'';if(m[4]!==undefined&&parseFloat(m[4])<1)return'';return'#'+[1,2,3].map(i=>('0'+(+m[i]).toString(16)).slice(-2)).join('')}
