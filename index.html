@@ -6575,7 +6575,10 @@ function rChatMemory(){
   const pv=t=>{const l=String(t||'').replace(/【[^】]*】/g,' ').split('\n').map(x=>x.trim()).filter(Boolean);return l[0]||'（空）'};
   const len=(S.chats[cur]||[]).length,lastN=Number(cc.lastAutoSummaryCount)||0,ivN=Math.max(20,Number(cc.summaryInterval)||200),remain=ivN-(len-lastN);
   const st0=($('#cbody')||{}).scrollTop||0;
-  const noteCards=cc.memoryEntries.map((m,i)=>({m,i})).reverse().map(({m,i})=>`<details class="is-g m3-note" data-memory-entry="${esc(m.id)}"><summary><div class="m3-top"><b>${m.merged?'早期':'#'+(i+1)}</b><span>${dstr(m.createdAt)}</span>${m.merged?'<i class="m3-tag">合并</i>':(inj.has(m.id)?'<i class="m3-tag on">注入中</i>':'')}<em>${m.rangeStart?'消息 '+m.rangeStart+'–'+m.rangeEnd:''}</em><u class="m3-chev">›</u></div><p class="m3-pv">${esc(pv(m.text))}</p></summary><div class="m3-body"><textarea class="mm-ta" data-memory-text="${esc(m.id)}" rows="4">${esc(m.text||'')}</textarea><div class="mm-act"><button class="mm-b dg" data-memory-delete="${esc(m.id)}" type="button">删除</button><button class="mm-b pri" data-memory-save="${esc(m.id)}" type="button">保存修改</button></div></div></details>`).join('');
+  const __allNotes=cc.memoryEntries.map((m,i)=>({m,i})).reverse();
+  const __shown=Math.max(40,Number(window.__memShown)||40);
+  const __moreHtml=__allNotes.length>__shown?'<button class="mm-b" id="cs-mem-more" type="button" style="margin:12px 0 0;width:100%">显示更多（还有 '+(__allNotes.length-__shown)+' 张）</button>':'';
+  const noteCards=__allNotes.slice(0,__shown).map(({m,i})=>`<details class="is-g m3-note" data-memory-entry="${esc(m.id)}"><summary><div class="m3-top"><b>${m.merged?'早期':'#'+(i+1)}</b><span>${dstr(m.createdAt)}</span>${m.merged?'<i class="m3-tag">合并</i>':(inj.has(m.id)?'<i class="m3-tag on">注入中</i>':'')}<em>${m.rangeStart?'消息 '+m.rangeStart+'–'+m.rangeEnd:''}</em><u class="m3-chev">›</u></div><p class="m3-pv">${esc(pv(m.text))}</p></summary><div class="m3-body"><textarea class="mm-ta" data-memory-text="${esc(m.id)}" rows="4">${esc(m.text||'')}</textarea><div class="mm-act"><button class="mm-b dg" data-memory-delete="${esc(m.id)}" type="button">删除</button><button class="mm-b pri" data-memory-save="${esc(m.id)}" type="button">保存修改</button></div></div></details>`).join('');
   const vecShow=vecList.slice(-60).reverse();
   $('#cbody').innerHTML=`<div class="is-wrap mem2 mem3">
   <div class="is-g m3-hero">
@@ -6599,6 +6602,7 @@ function rChatMemory(){
 
   <div class="is-h m3-hrow"><span>纸条（${cc.memoryEntries.length}）</span>${oldCnt>=3?`<button class="m3-lk" id="cs-compress" type="button">压缩 ${oldCnt} 张旧纸条</button>`:''}</div>
   <div id="cs-memory-entries">${noteCards||'<div class="is-g mm-box"><p class="mm-hint" style="margin:0">还没有纸条。选好范围点「生成纸条」，或打开自动总结。</p></div>'}</div>
+  ${__moreHtml}
   ${oldCnt&&mode==='traditional'?`<div class="mm-foot">较早的 ${oldCnt} 张纸条不会进入提示词，只会每天随机想起一条。压缩后会合并成一份“早期记忆”长期保留。</div>`:''}
 
   <div class="is-h">传统记忆</div>
@@ -6638,6 +6642,7 @@ function rChatMemory(){
   $('#cs-save-summary-instruction').onclick=()=>{cc.summaryInstruction=$('#cs-summary-instruction').value;save();toast('自定义总结指令已保存')};
   $('#cs-auto-summary').onchange=e=>{cc.autoSummary=e.target.checked;save()};$('#cs-summary-interval').onchange=e=>{cc.summaryInterval=Math.max(20,Math.min(2000,Number(e.target.value)||200));save()};$('#cs-ctx-n').onchange=e=>{const v=Math.round(Number(e.target.value));cc.ctxN=v>0?Math.min(1000,v):0;if(!cc.ctxN)e.target.value='';save();toast(cc.ctxN?'上下文读取 '+cc.ctxN+' 条':'已改用全局设置')};
   $('#cs-summary-now').onclick=async()=>{const btn=$('#cs-summary-now');if(window.__sumBusy)return toast('正在生成中，请稍等');const a=Math.max(1,Number($('#cs-summary-start').value)||1),b=Math.min((S.chats[cur]||[]).length,Number($('#cs-summary-end').value)||((S.chats[cur]||[]).length));if(b<a)return toast('结束序号不能小于起始序号');window.__sumBusy=1;const t0=Date.now(),lab=btn.textContent;btn.disabled=true;btn.style.opacity='.55';const tick=()=>{btn.textContent='生成中… 已等待 '+Math.floor((Date.now()-t0)/1000)+' 秒'};tick();const iv=setInterval(tick,1000);toast('开始生成记忆条目，请稍等，不用重复点击');try{const count=await summarizeRange(cur,a-1,b,false);toast('已生成记忆条目（读取 '+count+' 条消息）');rChatMemory()}catch(e){toast('记忆总结失败：'+e.message)}finally{clearInterval(iv);window.__sumBusy=0;if(btn.isConnected){btn.disabled=false;btn.style.opacity='';btn.textContent=lab}}};
+  {const __mb=$('#cs-mem-more');if(__mb)__mb.onclick=()=>{window.__memShown=Math.min(cc.memoryEntries.length,__shown+200);rChatMemory()}}
   $('#cs-vector-add').onclick=async()=>{const text=$('#cs-vector-new').value.trim();if(!text)return toast('先输入一条记忆');cc.vectorMemories=cc.vectorMemories||[];const item={id:uid(),text,embedding:null,createdAt:Date.now()};cc.vectorMemories.push(item);save();rChatMemory();if(S.cfg.key&&S.cfg.embeddingModel){try{item.embedding=await embedText(text);save();toast('已添加并生成向量')}catch(e){toast('记忆已保存，但向量生成失败：请检查 Embedding 模型/API')}}else toast('记忆已保存；配置 API 后可生成向量')};
   $$('#cbody [data-vmem-del]').forEach(b=>b.onclick=()=>{cc.vectorMemories=(cc.vectorMemories||[]).filter(m=>m.id!==b.dataset.vmemDel);save();rChatMemory()});
   $$('#cbody [data-memory-save]').forEach(b=>b.onclick=()=>{const m=(cc.memoryEntries||[]).find(x=>x.id===b.dataset.memorySave);if(!m)return;m.text=$(`[data-memory-text="${CSS.escape(m.id)}"]`).value.trim();save();toast('记忆条目已保存');rChatMemory();{const d=$(`[data-memory-entry=\"${CSS.escape(m.id)}\"]`);if(d){d.open=true;d.scrollIntoView({block:'nearest'});$$('#cbody .mm-ta').forEach(t=>{if(t.offsetParent!==null){t.style.height='auto';t.style.height=Math.min(t.scrollHeight,280)+'px'}})}}});
@@ -6715,7 +6720,7 @@ function rCset(){
   <div class="is-g"><div class="is-c"><span class="is-i" style="background:#8e8e93">${rpSvg('no')}</span><span class="is-t"><b>拉黑此联系人</b></span><span class="is-sw"><input type="checkbox" id="cs-bl" ${p.blocked?'checked':''}><i></i></span></div></div>
   <div class="is-f">拉黑后不能发消息或请求回复，可在「联系人」里解除。</div>
 </div>`;
-  $('#open-chat-memory').onclick=()=>{csetPage='memory';rChatMemory()};
+  $('#open-chat-memory').onclick=()=>{csetPage='memory';window.__memShown=40;rChatMemory()};
   $('#cs-role-note').onchange=()=>draw();
   $('#cs-role-note').oninput=e=>{cc.roleNote=e.target.value;save();const title=$('#ctitle');if(title)title.textContent=cc.roleNote.trim()||((S.personas.find(p=>p.id===cur)||{}).name||'聊天');const note=$('#chat-role-note');if(note)note.textContent=''};
   $('#cs-font-size').oninput=e=>{cc.fontSize=Number(e.target.value);$('#cs-font-value').textContent=cc.fontSize+'px';applyChatFont();save()};
