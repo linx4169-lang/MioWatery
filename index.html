@@ -7430,6 +7430,7 @@ async function importLegacyBackup(file){
         stickerList.push({id:'sk'+si+'_'+Math.random().toString(36).slice(2,7),name:(raw||'表情').slice(0,16),description:'',src,group:g});
       }
     }
+    const srcToStk=new Map();for(const s of stickerList)if(s.src&&!srcToStk.has(s.src))srcToStk.set(s.src,s.id);
     tip('正在整理联系人…');
     const au=(typeof S!=='undefined'&&S.activeUserProfile)||'u1';
     const personas=[],seen=new Set();
@@ -7456,6 +7457,7 @@ async function importLegacyBackup(file){
     const mapMsg=m=>{
       const md=m.metadata||{};
       let c=m.content==null?'':String(m.content);
+      if(/<\/?语音|<#/.test(c)){const had=/<语音/.test(c);c=c.replace(/<\/?语音[^>]*>/g,'').replace(/<#[^#>]*#>/g,'').trim();if(had)c=c.replace(/^(\s*\([a-zA-Z][a-zA-Z\s,'’\-]{0,24}\)\s*)+/,'').trim();}
       const out={role:m.role||'assistant',content:c,t:m.timestamp||0};
       if(m.type==='image'){
         let r=c.startsWith('blobref:')?c:'';
@@ -7463,7 +7465,10 @@ async function importLegacyBackup(file){
         if(r){const u=uriOf(r);if(u&&u.indexOf('data:image')===0)out.image=u;}
         out.content=md.xsjText||(out.image?'':'[图片]');
       }else if(m.type==='emoji'){
-        out.content='[表情]';
+        const u=c.startsWith('blobref:')?uriOf(c):'';
+        const sid=u&&u.indexOf('data:image')===0?srcToStk.get(u):'';
+        if(sid){out.stk=sid;out.content='';}
+        else out.content='[表情]';
       }else if(m.type==='voice'){
         out.content=c.startsWith('blobref:')?'[语音]':c;
       }else if(c.startsWith('blobref:')){
