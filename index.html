@@ -3816,7 +3816,7 @@ function build(p,h,split,opt){
   {const _tw=theaterCtx(p.id);if(_tw)tail+='\n\n'+_tw}
   if(h&&h.length)tail+='\n\n'+TIME_RULE(h);
   tail=tail.trim();
-  const o=[],hs=__ctxSlice(h,+S.cfg.hist||100).filter(m=>!banBad(m));/* [图片]占位 */
+  const o=[];let hs=__ctxSlice(h,+S.cfg.hist||100).filter(m=>!banBad(m));/* [图片]占位 */
 hs=hs.map((m,i)=>m&&m.image&&i<hs.length-3?Object.assign({},m,{image:'',content:(String(m.content||'')||'')+((String(m.content||'')?' ':'')+'[图片]')}):m);hs.forEach((m,k)=>{const pm=hs[k-1],mk=!m.t?'':(!pm||!pm.t)?'['+tsAI(m.t)+']\n':(m.t-pm.t>=TS_GAP?tsMark(m.t,pm.t)+'\n':'');const l=o[o.length-1];if(l&&l.role===m.role){const tx=mk+qc(m);if(!m.image&&!Array.isArray(l.content))l.content+='\n'+tx;else{const ps=Array.isArray(l.content)?l.content.slice():[{type:'text',text:String(l.content||'')}];if(m.image)ps.push({type:'text',text:'\n'+(tx||'用户发送了一张图片，请结合图片内容回复。')},{type:'image_url',image_url:{url:m.image}});else ps.push({type:'text',text:'\n'+tx});l.content=ps}}else o.push({role:m.role,content:m.image?[{type:'text',text:mk+(qc(m)||'用户发送了一张图片，请结合图片内容回复。')},{type:'image_url',image_url:{url:m.image}}]:qc(m)})});
   const out=[{role:'system',content:sys},...o];
   if(split){if(tail)out.push({role:'system',content:tail});return out}
