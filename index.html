@@ -7366,6 +7366,9 @@ async function importLegacyBackup(file){
     const memoryNodes=await loadStore('memoryNodes');
     const diaries=await loadStore('diaries');
     const socialPosts=await loadStore('socialPosts');
+    tip('正在读取表情包…');
+    const savedEmojis=await loadStore('savedEmojis');
+    const emojiCats=await loadStore('emojiCategories');
     const greetByChar={};
     for(const m of messages){const md=m.metadata||{};if(m.role==='assistant'&&md.greeting){(greetByChar[m.charId]=greetByChar[m.charId]||[]).push(m.content||'');}}
     const charHandles=(metadata.socialAppData&&metadata.socialAppData.charHandles)||{};
@@ -7382,6 +7385,7 @@ async function importLegacyBackup(file){
     for(const m of messages){const r=imgRefOf(m);if(r)addRef(r);}
     for(const p of socialPosts)(p.images||[]).forEach(addRef);
     for(const d of diaries)((d.metadata||{}).xsjImages||[]).forEach(addRef);
+    for(const e of savedEmojis)addRef(e.url);
     const cache=new Map();
     if(need.size){
       let i=0;
@@ -7398,6 +7402,29 @@ async function importLegacyBackup(file){
       const v=cache.get(ref.slice(8));
       return v===undefined?ref:v;
     };
+    tip('正在整理表情包…');
+    const catName={};for(const c of emojiCats)catName[c.id]=c.name||'默认';
+    const stickerGroups=['默认'];
+    const stickerList=[];
+    {
+      let si=0;
+      for(const e of savedEmojis){
+        si++;
+        if(si%10===0)tip('正在整理表情包 '+si+'/'+savedEmojis.length+'…');
+        let src='';
+        const u=e.url||'';
+        if(u.startsWith('blobref:'))src=cache.get(u.slice(8))||'';
+        else if(u.startsWith('data:')||/^https?:/.test(u))src=u;
+        if(!src)continue;
+        if(src.startsWith('data:image/')&&!/^data:image\/gif/i.test(src)){
+          src=await new Promise(res=>{try{const im=new Image();im.onload=()=>{try{const k=Math.min(1,160/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.width*k));c.height=Math.max(1,Math.round(im.height*k));c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.5));}catch(err){res(src)}};im.onerror=()=>res(src);im.src=src;}catch(err){res(src)}});
+        }
+        const raw=String(e.name||'').replace(/^[0-9a-f]{16,}\.(?:gif|png|jpe?g|webp|bmp)?/i,'').replace(/\.[a-z0-9]{2,4}$/i,'').replace(/^[.\s]+/,'').trim();
+        const g=catName[e.categoryId]||'默认';
+        if(!stickerGroups.includes(g))stickerGroups.push(g);
+        stickerList.push({id:'sk'+si+'_'+Math.random().toString(36).slice(2,7),name:(raw||'表情').slice(0,16),description:'',src,group:g});
+      }
+    }
     tip('正在整理联系人…');
     const au=(typeof S!=='undefined'&&S.activeUserProfile)||'u1';
     const personas=[],seen=new Set();
@@ -7431,9 +7458,7 @@ async function importLegacyBackup(file){
         if(r){const u=uriOf(r);if(u&&u.indexOf('data:image')===0)out.image=u;}
         out.content=md.xsjText||(out.image?'':'[图片]');
       }else if(m.type==='emoji'){
-        const u=c.startsWith('blobref:')?uriOf(c):'';
-        if(u&&u.indexOf('data:image')===0){out.image=u;out.content='';}
-        else out.content='[表情]';
+        out.content='[表情]';
       }else if(m.type==='voice'){
         out.content=c.startsWith('blobref:')?'[语音]':c;
       }else if(c.startsWith('blobref:')){
@@ -7484,7 +7509,7 @@ async function importLegacyBackup(file){
       userProfiles:[{id:au,name:'我',handle:'me',bio:'',avatar:''}],
       activeUserProfile:au,personas,chats,chatsByUser:{[au]:chats},memByUser:{[au]:{}},cc,worlds,
       wbSeen:worlds.map(w=>w.id),posts,diaries:diaryList,
-      apiPresets:[],imagePresets:[],secondaryPresets:[],stickers:[],stickerGroups:['默认'],
+      apiPresets:[],imagePresets:[],secondaryPresets:[],stickers:stickerList,stickerGroups,
       themes:[],fonts:[],fontPresets:[],fontActive:'sys',fontScale:100,npcs:[],ctcGroups:[],postDecorations:[],
       desktop:{wallpaper:(metadata.theme&&metadata.theme.wallpaper)||'',icons:{},widgets:[],order:{}},
       theme:(metadata.theme&&metadata.theme.darkMode)?'dark':'light',
@@ -8110,7 +8135,22 @@ const iffCtx=(s,un)=>{const a=s.paras.map(x=>x.by==='me'?'【'+un+'的行动】'
 const IF_STR='引语：（此刻角色心里浮现的一句文艺的话，像题记或短诗，12–28字，不加引号）\n好感：（角色此刻对「你」的好感度，0–100整数，要随剧情有升降）\n心跳：（角色此刻每分钟心率，整数；平静60–80，紧张或心动可到100–140）\n想做：（角色此刻最想对「你」做的事，30字内；可以是日常小事，也可以是暧昧、带欲望的念头，措辞含蓄克制、不写露骨描写；仅当设定里两人都是成年人时才可偏成人向）\n内心：（角色没说出口的其他想法，60–120字，第一人称）';
 function iffSt(b){b=String(b||'');const g=k=>{const m=b.match(new RegExp(k+'[:：]\\s*([^\\n]*)'));return m?m[1].trim():''},mi=b.match(/内心[:：]\s*([\s\S]*?)(?=\n(?:引语|好感|心跳|想做)[:：]|$)/),aff=parseInt(g('好感')),hr=parseInt(g('心跳')),o={q:g('引语').replace(/^[「“"]|[」”"]$/g,''),aff:isNaN(aff)?null:Math.max(0,Math.min(100,aff)),hr:isNaN(hr)?null:Math.max(30,Math.min(220,hr)),want:g('想做'),mind:mi?mi[1].trim():''};return(o.q||o.want||o.mind||o.aff!=null)?o:null}
 function iffParse(raw){raw=String(raw||'');const si=raw.indexOf('【状态】'),st=si>=0?iffSt(raw.slice(si+4)):null,m=(si>=0?raw.slice(0,si):raw).split('【选择】'),ch=(m[1]||'').split('\n').map(x=>x.replace(/^\s*(?:[0-9]+|[一二三四甲乙丙丁]|[A-Da-d])\s*[.、．)）:：]\s*/,'').trim()).filter(Boolean).slice(0,4);return{t:m[0].trim(),ch,st}}
-function iffBase(s,p,u,un,cn){return build(p,[...(S.chats[p.id]||[]).slice(-4),...s.paras.slice(-6).map(x=>({role:x.by==='me'?'user':'assistant',content:x.t}))],false,{noTr:true,wbIds:s.wb||undefined})[0].content+'\n\n【IF线·互动小说】这和日常聊天无关：只输出小说正文，不要JSON、markdown、心声、歌曲、标题、章节号。\n用第二人称写「你」——「你」就是用户「'+un+'」'+(u.bio?'（'+u.bio+'）':'')+(s.ur?'，在故事里是：'+s.ur:'')+'。其他人物用第三人称，对话用「」。\n'+cn+(s.cr?'在故事里是：'+s.cr:'')+'，性格、口吻、价值观沿用你的人设，但在这个平行世界里两人的关系以下面设定为准，不提聊天世界里的关系。\n关系：'+s.rel+'\n背景：'+(s.bg||'（未写，请自行合理补全）')}
+function iffPer(s,un,u){
+ const who='「'+un+'」'+(u.bio?'（'+u.bio+'）':'')+(s.ur?'，在故事里是：'+s.ur:'');
+ const per=s.per||'auto';
+ if(per==='third')return '用第三人称写。'+who+'是故事主角，其他人物也用第三人称，对话用「」。\n';
+ if(per==='first_he')return '用第一人称「我」写，叙述者是角色本身；用户'+who+'是「你」，其他人物用第三人称，对话用「」。\n';
+ if(per==='first_you')return '用第一人称「我」写，叙述者是用户'+who+'；角色是「你」，其他人物用第三人称，对话用「」。\n';
+ return '用第二人称写「你」——「你」就是用户'+who+'。其他人物用第三人称，对话用「」。\n';
+}
+function iffTone(s){
+ const t=s.tone;
+ if(t==='warm')return '整体基调：温馨治愈，克制、柔软、有余温。\n';
+ if(t==='sweet')return '整体基调：甜，多写亲密与心动的细节，但不要腻。\n';
+ if(t==='angst')return '整体基调：虐，保留遗憾、拉扯与痛感，不要强行圆满。\n';
+ return '';
+}
+function iffBase(s,p,u,un,cn){return build(p,[...(S.chats[p.id]||[]).slice(-4),...s.paras.slice(-6).map(x=>({role:x.by==='me'?'user':'assistant',content:x.t}))],false,{noTr:true,wbIds:s.wb||undefined})[0].content+'\n\n【IF线·互动小说】这和日常聊天无关：只输出小说正文，不要JSON、markdown、心声、歌曲、标题、章节号。\n'+iffPer(s,un,u)+cn+(s.cr?'在故事里是：'+s.cr:'')+'，性格、口吻、价值观沿用你的人设，但在这个平行世界里两人的关系以下面设定为准，不提聊天世界里的关系。\n关系：'+s.rel+'\n背景：'+(s.bg||'（未写，请自行合理补全）')+iffTone(s)}
 async function iffGen(s,watch){
  if(IFQ.busy)return;if(!S.cfg.key){IFQ.err='还没填 API Key';iffDraw();return toast('请先在设置里填写 API Key')}
  const p=P(s.cid);if(!p)return toast('这个角色已被删除');
@@ -8166,7 +8206,7 @@ function iffDraw(){
  }else if(IFQ.view==='new'){
   const f=IFQ.f;if(!f.uid||!us.some(x=>x.id===f.uid))f.uid=IFQ.uid;
   const ps=S.personas.filter(p=>!p.blocked&&p.boundUser===f.uid),fs=iffD().folders.filter(x=>x.uid===f.uid);if(!ps.some(p=>p.id===f.cid))f.cid=(ps[0]||{}).id||'';
-  h=`<div class="iff"><div class="iff-nav"><button class="tx" data-a="create" type="button">开始</button></div><div class="iff-hd"><div><h1 data-a="home">新故事</h1><small>填好设定，剧情由你来推</small></div></div><div class="iff-form"><label>标题（自己定）</label><input id="iff-ti" value="${esc(f.ti||'')}" placeholder="如：雨夜便利店"><label>用户</label><select id="iff-u">${us.map(x=>`<option value="${x.id}"${x.id===f.uid?' selected':''}>${esc(x.name||'未命名')}</option>`).join('')}</select><label>角色（该用户绑定的）</label>${ps.length?`<select id="iff-c">${ps.map(p=>`<option value="${p.id}"${p.id===f.cid?' selected':''}>${esc(p.name||'未命名')}</option>`).join('')}</select>`:'<div class="iff-note">这个用户还没有绑定角色，请先在联系人设定里绑定</div>'}<label>归入档案夹</label><select id="iff-f"><option value="">不归档</option>${fs.map(x=>`<option value="${x.id}"${x.id===f.fid?' selected':''}>${esc(x.name)}</option>`).join('')}</select><label>关系线</label><input id="iff-rel" value="${esc(f.rel||'')}" placeholder="自己填，如：店长与常客 / 失散多年的兄妹"><div class="iff-chips">${IF_RELS.map(r=>`<button type="button" data-a="chip" data-v="${esc(r)}">${esc(r)}</button>`).join('')}</div><label>你在故事里是（可留空）</label><input id="iff-ur" value="${esc(f.ur||'')}" placeholder="如：新来的实习生"><label>TA 在故事里是（可留空）</label><input id="iff-cr" value="${esc(f.cr||'')}" placeholder="如：脾气古怪的店长"><label>背景设定</label><textarea id="iff-bg" rows="5" placeholder="时代、地点、两人的过去、各自的处境……">${esc(f.bg||'')}</textarea><label>开篇方向（可留空）</label><input id="iff-dir" value="${esc(f.dir||'')}" placeholder="如：从一个雨天的重逢写起"><label>每段大约多少字（80–3000，默认 300）</label><input id="iff-len" type="number" inputmode="numeric" min="80" max="3000" value="${esc(f.len||'')}" placeholder="300"><label>世界书</label><button class="iff-wbr" type="button" data-a="wbp" data-t="f"><span>用世界书 APP 里的世界书</span><b id="iff-wbt">${iffWbLabel(f)}</b></button></div></div>`;
+  h=`<div class="iff"><div class="iff-nav"><button class="tx" data-a="create" type="button">开始</button></div><div class="iff-hd"><div><h1 data-a="home">新故事</h1><small>填好设定，剧情由你来推</small></div></div><div class="iff-form"><label>标题（自己定）</label><input id="iff-ti" value="${esc(f.ti||'')}" placeholder="如：雨夜便利店"><label>用户</label><select id="iff-u">${us.map(x=>`<option value="${x.id}"${x.id===f.uid?' selected':''}>${esc(x.name||'未命名')}</option>`).join('')}</select><label>角色（该用户绑定的）</label>${ps.length?`<select id="iff-c">${ps.map(p=>`<option value="${p.id}"${p.id===f.cid?' selected':''}>${esc(p.name||'未命名')}</option>`).join('')}</select>`:'<div class="iff-note">这个用户还没有绑定角色，请先在联系人设定里绑定</div>'}<label>基调</label><div class="iff-chips">${[['any','随它'],['warm','温馨'],['sweet','甜'],['angst','虐']].map(([v,l])=>`<button type="button" class="iff-ch2${(f.tone||'any')===v?' on':''}" data-a="tone" data-v="${v}">${l}</button>`).join('')}</div><label>人称</label><div class="iff-chips">${[['auto','随梗'],['third','第三人称'],['first_he','第一人称·他'],['first_you','第一人称·你']].map(([v,l])=>`<button type="button" class="iff-ch2${(f.per||'auto')===v?' on':''}" data-a="per" data-v="${v}">${l}</button>`).join('')}</div><label>归入档案夹</label><select id="iff-f"><option value="">不归档</option>${fs.map(x=>`<option value="${x.id}"${x.id===f.fid?' selected':''}>${esc(x.name)}</option>`).join('')}</select><label>关系线</label><input id="iff-rel" value="${esc(f.rel||'')}" placeholder="自己填，如：店长与常客 / 失散多年的兄妹"><div class="iff-chips">${IF_RELS.map(r=>`<button type="button" data-a="chip" data-v="${esc(r)}">${esc(r)}</button>`).join('')}</div><label>你在故事里是（可留空）</label><input id="iff-ur" value="${esc(f.ur||'')}" placeholder="如：新来的实习生"><label>TA 在故事里是（可留空）</label><input id="iff-cr" value="${esc(f.cr||'')}" placeholder="如：脾气古怪的店长"><label>背景设定</label><textarea id="iff-bg" rows="5" placeholder="时代、地点、两人的过去、各自的处境……">${esc(f.bg||'')}</textarea><label>开篇方向（可留空）</label><input id="iff-dir" value="${esc(f.dir||'')}" placeholder="如：从一个雨天的重逢写起"><label>每段大约多少字（80–3000，默认 300）</label><input id="iff-len" type="number" inputmode="numeric" min="80" max="3000" value="${esc(f.len||'')}" placeholder="300"><label>世界书</label><button class="iff-wbr" type="button" data-a="wbp" data-t="f"><span>用世界书 APP 里的世界书</span><b id="iff-wbt">${iffWbLabel(f)}</b></button></div></div>`;
  }else if(IFQ.view==='set'){
   const s=iffCur();if(!s){IFQ.view='home';return iffDraw()}
   h=`<div class="iff"><div class="iff-nav"><button class="tx" data-a="sset" type="button">保存</button></div><div class="iff-hd"><div><h1 data-a="read">故事设定</h1><small>点标题返回，不保存；改完之后每一段都按新设定写</small></div></div><div class="iff-form"><label>标题</label><input id="iff-sti" value="${esc(s.title)}"><label>关系线</label><input id="iff-srel" value="${esc(s.rel)}"><label>你在故事里是</label><input id="iff-sur" value="${esc(s.ur||'')}" placeholder="留空则不设定"><label>TA 在故事里是</label><input id="iff-scr" value="${esc(s.cr||'')}" placeholder="留空则不设定"><label>背景设定</label><textarea id="iff-sbg" rows="9">${esc(s.bg||'')}</textarea><label>开篇方向（只在重新生成开篇时用）</label><input id="iff-sdir" value="${esc(s.dir||'')}"><label>每段大约多少字（80–3000）</label><input id="iff-slen" type="number" inputmode="numeric" value="${iffLen(s)}"><label>世界书</label><button class="iff-wbr" type="button" data-a="wbp" data-t="s"><span>用世界书 APP 里的世界书</span><b id="iff-wbt">${iffWbLabel(s)}</b></button></div></div>`;
@@ -8199,8 +8239,10 @@ function iffRender(){
    else if(a==='wbp'){const tg=b.dataset.t==='s'?iffCur():IFQ.f;if(tg)iffWb(tg)}
    else if(a==='open'){IFQ.id=b.dataset.id;IFQ.err='';IFQ.view='read';iffDraw();root.scrollTop=0}
    else if(a==='chip'){const i=$('#iff-rel');if(i){i.value=b.dataset.v;IFQ.f.rel=i.value}}
+   else if(a==='tone'){IFQ.f.tone=b.dataset.v;iffDraw()}
+   else if(a==='per'){IFQ.f.per=b.dataset.v;iffDraw()}
    else if(a==='create'){const f=IFQ.f,p=P(f.cid);if(!p||p.boundUser!==f.uid)return toast('请选择该用户绑定的角色');if(!(f.rel||'').trim())return toast('先填一个关系线');
-    const un=iffU(f.uid).name||'我',s={id:uid(),uid:f.uid,cid:f.cid,fid:f.fid||'',rel:f.rel.trim(),bg:(f.bg||'').trim(),ur:(f.ur||'').trim(),cr:(f.cr||'').trim(),dir:(f.dir||'').trim(),len:iffLen({len:f.len}),wb:f.wb,title:(f.ti||'').trim().slice(0,40)||f.rel.trim()+'：'+(p.name||'')+' × '+un,paras:[],created:Date.now(),upd:Date.now()};
+    const un=iffU(f.uid).name||'我',s={id:uid(),uid:f.uid,cid:f.cid,fid:f.fid||'',rel:f.rel.trim(),bg:(f.bg||'').trim(),ur:(f.ur||'').trim(),cr:(f.cr||'').trim(),dir:(f.dir||'').trim(),len:iffLen({len:f.len}),tone:f.tone||'any',per:f.per||'auto',wb:f.wb,title:(f.ti||'').trim().slice(0,40)||f.rel.trim()+'：'+(p.name||'')+' × '+un,paras:[],created:Date.now(),upd:Date.now()};
     D.stories.push(s);save();IFQ.uid=f.uid;IFQ.id=s.id;IFQ.view='read';IFQ.f={};iffGen(s)}
    else{const s=iffCur();if(!s)return;
     const inp=$('#iff-in'),tx=inp?inp.value.trim():'',mv=v=>{s.fid=v;save();iffDraw();toast(v?'已归档':'已移出档案夹')};
@@ -13861,6 +13903,30 @@ box-shadow:inset 0 0 0 1px rgba(255,255,255,.65),inset 0 1px 0 rgba(255,255,255,
 .xr-lb{position:fixed;inset:0;z-index:10060;background:rgba(0,0,0,.88);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px;box-sizing:border-box}
 .xr-lb img{max-width:100%;max-height:82%;object-fit:contain;border-radius:6px}
 .xr-lb span{color:#fff;font-size:13px;opacity:.75}
+
+/* ==== IF线 · 极简主题（覆盖） ==== */
+.iff{background:var(--bg);color:var(--ink)}
+.iff .iff-hd{padding:4px 20px 8px;border:0}
+.iff .iff-hd h1{font-family:-apple-system,"Songti SC","Noto Serif SC",serif;font-size:20px;font-weight:500;letter-spacing:.08em;text-align:center}
+.iff .iff-hd small{display:none}
+.iff .iff-hd h1[data-back]::before{content:'\2039';color:var(--sub);margin-right:8px;font-size:22px}
+.iff .iff-nav{display:flex;justify-content:flex-end;padding:10px 18px 0}
+.iff .iff-nav .tx{font-size:14px;letter-spacing:.14em;color:var(--ink);background:none;border:0}
+.iff .iff-form label{font-size:12px;letter-spacing:.14em;color:var(--sub);margin:24px 0 8px;font-weight:400;display:block}
+.iff .iff-form input,.iff .iff-form select,.iff .iff-form textarea{border:0;border-bottom:1px solid rgba(128,128,128,.22);border-radius:0;background:transparent;padding:10px 2px;font-size:16px;color:var(--ink);width:100%}
+.iff .iff-form textarea{border:1px solid rgba(128,128,128,.18);border-radius:14px;padding:14px;min-height:190px;line-height:2;font-size:16px}
+.iff .iff-chips{display:flex;gap:22px;flex-wrap:wrap;margin-top:2px}
+.iff .iff-chips button{border:0;background:none;padding:4px 0 3px;font-size:15px;color:var(--sub);border-bottom:1.5px solid transparent;line-height:1.2}
+.iff .iff-chips button.iff-ch2.on{color:var(--ink);border-bottom-color:var(--ink);font-weight:500}
+.iff .iff-btn{border-radius:16px;height:50px;font-weight:400;letter-spacing:.32em;font-size:15px;background:rgba(128,128,128,.55);color:#fff}
+.iff .iff-card{background:transparent;border:0;border-bottom:1px solid rgba(128,128,128,.10);border-radius:0;padding:22px 0}
+.iff .iff-chd{color:var(--sub);font-size:10.5px;letter-spacing:.2em;text-transform:uppercase}
+.iff .iff-cb.iff-tx{font-family:-apple-system,"Songti SC","Noto Serif SC",serif;font-size:16.5px;line-height:2.1;color:var(--ink);letter-spacing:.01em}
+.iff .iff-info{border:0;color:var(--sub);font-size:11px;letter-spacing:.08em}
+.iff .iff-tabs button{border:0;background:none;color:var(--sub)}
+.iff .iff-tabs button.on{color:var(--ink);border-bottom:1.5px solid var(--ink)}
+/* 返回按钮更醒目 */
+.view>.bar>.bk[data-back]{display:inline-flex;align-items:center;justify-content:center;min-width:38px;height:38px;border-radius:12px;background:rgba(128,128,128,.14);font-size:24px;padding:0 6px 3px;margin-right:2px}
 </style>
 </body>
 </html>
