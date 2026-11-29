@@ -3887,12 +3887,12 @@ function rpsWpSet(kind,pid,w){if(kind==='lock'){if(w)S.rolePhoneLockWp=w;else de
 function rpsWpFile(kind,pid){const i=document.createElement('input');i.type='file';i.accept='image/*';i.onchange=()=>{const f=i.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,900/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);let l=0;try{const t=document.createElement('canvas');t.width=t.height=8;const g=t.getContext('2d');g.drawImage(im,0,0,8,8);const d=g.getImageData(0,0,8,8).data;let s=0;for(let q=0;q<d.length;q+=4)s+=.299*d[q]+.587*d[q+1]+.114*d[q+2];l=s/64/255>.68?1:0}catch(e){}rpsWpSet(kind,pid,{t:'img',v:c.toDataURL('image/jpeg',.82),l})};im.onerror=()=>toast('图片读取失败');im.src=r.result};r.readAsDataURL(f)};i.click()}
 function rpsWpSheet(kind,pid){iosSheet({title:kind==='lock'?'锁屏壁纸':'主屏幕壁纸',items:[{label:'从相册选择…',run:()=>rpsWpFile(kind,pid)}].concat(RPS_WP.map(w=>({label:w.n,run:()=>rpsWpSet(kind,pid,{c:w.c,l:w.l?1:0})})),[{label:'恢复默认',run:()=>rpsWpSet(kind,pid,null)}])})}
 const RPS_IC={
- message:{l:'Messages',g:'linear-gradient(#6ee26e,#1fb83a)',h:'<svg viewBox="0 0 24 24"><path fill="#fff" d="M12 3.2C6.6 3.2 2.4 6.7 2.4 11.1c0 2.4 1.3 4.5 3.3 5.9-.2 1.5-.9 2.8-1.9 3.7 2.3-.1 4.1-1 5.4-2.1.9.3 1.8.4 2.8.4 5.4 0 9.6-3.5 9.6-7.9S17.4 3.2 12 3.2z"/></svg>'},
- phone:{l:'Phone',g:'linear-gradient(#6ee26e,#1fb83a)',h:'<svg viewBox="0 0 24 24"><path fill="#fff" d="M7 3H4.8A1.8 1.8 0 0 0 3 4.8C3 13.7 10.3 21 19.2 21a1.8 1.8 0 0 0 1.8-1.8V17l-5-2-1.7 2.1a14.5 14.5 0 0 1-5.6-5.6L10.8 10 9 5 7 3Z"/></svg>'},
- notes:{l:'Notes',g:'#fff',h:'<svg class="full" viewBox="0 0 60 60"><defs><linearGradient id="rpsn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe071"/><stop offset="1" stop-color="#f7c331"/></linearGradient></defs><rect width="60" height="15" fill="url(#rpsn)"/><path d="M0 15.5h60M0 26.5h60M0 37.5h60M0 48.5h60" stroke="#e0e0e5" stroke-width="1"/></svg>'},
- monologue:{l:'Health',g:'#fff',h:'<svg class="full" viewBox="0 0 60 60"><defs><linearGradient id="rpsh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff5a7a"/><stop offset="1" stop-color="#ff2d55"/></linearGradient></defs><path fill="url(#rpsh)" transform="translate(31 9) scale(.86)" d="M12 21s-8.5-5.4-8.5-11.5A4.7 4.7 0 0 1 12 6.8a4.7 4.7 0 0 1 8.5 2.7C20.5 15.6 12 21 12 21z"/></svg>'},
- twitter:{l:'Twitter',g:'#4a97e6',h:'<svg viewBox="0 0 24 24" style="width:64%;height:64%"><path fill="#fff" d="M23.953 4.57a10 10 0 01-2.825.775 4.958 4.958 0 002.163-2.723c-.951.555-2.005.959-3.127 1.184a4.92 4.92 0 00-8.384 4.482C7.69 8.095 4.067 6.13 1.64 3.162a4.822 4.822 0 00-.666 2.475c0 1.71.87 3.213 2.188 4.096a4.904 4.904 0 01-2.228-.616v.06a4.923 4.923 0 003.946 4.827 4.996 4.996 0 01-2.212.085 4.936 4.936 0 004.604 3.417 9.867 9.867 0 01-6.102 2.105c-.39 0-.779-.023-1.17-.067a13.995 13.995 0 007.557 2.209c9.053 0 13.998-7.496 13.998-13.985 0-.21 0-.42-.015-.63A9.935 9.935 0 0024 4.59z"/></svg>'},
- music:{l:'Music',g:'#fff',h:'<svg viewBox="0 0 24 24"><defs><linearGradient id="rpsm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff4d6a"/><stop offset=".55" stop-color="#ff5e8a"/><stop offset="1" stop-color="#6a7cf0"/></linearGradient></defs><g stroke="url(#rpsm)" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M9 17V6.2l10.5-2V15"/><path d="M9 9.2l10.5-2"/></g><ellipse cx="6.8" cy="17.3" rx="2.9" ry="2.3" fill="url(#rpsm)"/><ellipse cx="17.3" cy="15.3" rx="2.9" ry="2.3" fill="url(#rpsm)"/></svg>'}
+ message:{l:'信息',g:'linear-gradient(#6ee26e,#1fb83a)',h:'<svg viewBox="0 0 24 24"><path fill="#fff" d="M12 3.2C6.6 3.2 2.4 6.7 2.4 11.1c0 2.4 1.3 4.5 3.3 5.9-.2 1.5-.9 2.8-1.9 3.7 2.3-.1 4.1-1 5.4-2.1.9.3 1.8.4 2.8.4 5.4 0 9.6-3.5 9.6-7.9S17.4 3.2 12 3.2z"/></svg>'},
+ phone:{l:'电话',g:'linear-gradient(#6ee26e,#1fb83a)',h:'<svg viewBox="0 0 24 24"><path fill="#fff" d="M7 3H4.8A1.8 1.8 0 0 0 3 4.8C3 13.7 10.3 21 19.2 21a1.8 1.8 0 0 0 1.8-1.8V17l-5-2-1.7 2.1a14.5 14.5 0 0 1-5.6-5.6L10.8 10 9 5 7 3Z"/></svg>'},
+ notes:{l:'备忘录',g:'#fff',h:'<svg class="full" viewBox="0 0 60 60"><defs><linearGradient id="rpsn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe071"/><stop offset="1" stop-color="#f7c331"/></linearGradient></defs><rect width="60" height="15" fill="url(#rpsn)"/><path d="M0 15.5h60M0 26.5h60M0 37.5h60M0 48.5h60" stroke="#e0e0e5" stroke-width="1"/></svg>'},
+ monologue:{l:'健康',g:'#fff',h:'<svg class="full" viewBox="0 0 60 60"><defs><linearGradient id="rpsh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff5a7a"/><stop offset="1" stop-color="#ff2d55"/></linearGradient></defs><path fill="url(#rpsh)" transform="translate(31 9) scale(.86)" d="M12 21s-8.5-5.4-8.5-11.5A4.7 4.7 0 0 1 12 6.8a4.7 4.7 0 0 1 8.5 2.7C20.5 15.6 12 21 12 21z"/></svg>'},
+ twitter:{l:'推特',g:'#4a97e6',h:'<svg viewBox="0 0 24 24" style="width:64%;height:64%"><path fill="#fff" d="M23.953 4.57a10 10 0 01-2.825.775 4.958 4.958 0 002.163-2.723c-.951.555-2.005.959-3.127 1.184a4.92 4.92 0 00-8.384 4.482C7.69 8.095 4.067 6.13 1.64 3.162a4.822 4.822 0 00-.666 2.475c0 1.71.87 3.213 2.188 4.096a4.904 4.904 0 01-2.228-.616v.06a4.923 4.923 0 003.946 4.827 4.996 4.996 0 01-2.212.085 4.936 4.936 0 004.604 3.417 9.867 9.867 0 01-6.102 2.105c-.39 0-.779-.023-1.17-.067a13.995 13.995 0 007.557 2.209c9.053 0 13.998-7.496 13.998-13.985 0-.21 0-.42-.015-.63A9.935 9.935 0 0024 4.59z"/></svg>'},
+ music:{l:'音乐',g:'#fff',h:'<svg viewBox="0 0 24 24"><defs><linearGradient id="rpsm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff4d6a"/><stop offset=".55" stop-color="#ff5e8a"/><stop offset="1" stop-color="#6a7cf0"/></linearGradient></defs><g stroke="url(#rpsm)" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M9 17V6.2l10.5-2V15"/><path d="M9 9.2l10.5-2"/></g><ellipse cx="6.8" cy="17.3" rx="2.9" ry="2.3" fill="url(#rpsm)"/><ellipse cx="17.3" cy="15.3" rx="2.9" ry="2.3" fill="url(#rpsm)"/></svg>'}
 };
 const RPS_GEAR='<svg viewBox="0 0 24 24" fill="none" stroke="#3f4148" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/><circle cx="12" cy="12" r="3"/></svg>';
 const RPS_USER='<svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="4.2" fill="#6f7686"/><path d="M3.8 21c0-4.6 3.7-7.4 8.2-7.4s8.2 2.8 8.2 7.4z" fill="#6f7686"/></svg>';
@@ -3927,17 +3927,17 @@ function rpsLockBind(ps){
 }
 function rpsApp(id,store){const a=ROLE_PHONE_APPS.find(x=>x.id===id),d=RPS_IC[id];if(!a||!d)return'';return`<button class="rps-app" data-rp-app="${id}"><span class="rps-ic" style="--g:${d.g}">${d.h}</span>${store.apps[id]?'':'<span class="rps-bd">!</span>'}<b>${d.l}</b></button>`}
 function rpsHome(p,store){
- const n=rpsNow(),w=rpsWp('home',p.id),wd=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][n.d.getDay()];
+ const n=rpsNow(),w=rpsWp('home',p.id),wd=['星期日','星期一','星期二','星期三','星期四','星期五','星期六'][n.d.getDay()];
  const nums=Array.from({length:12},(_,i)=>{const a=(i+1)*30*Math.PI/180;return`<text x="${(50+32*Math.sin(a)).toFixed(1)}" y="${(50-32*Math.cos(a)+3).toFixed(1)}" text-anchor="middle" font-size="9" font-weight="500" fill="#111" font-family="Helvetica,Arial,sans-serif">${i+1}</text>`}).join('');
  const wi=(rolePhoneStore(p.id).wgImgs||[]);
- const wg=`<div class="rps-wg"><div class="rps-wt">Dos almas no se encuentran por casualidad.</div><div class="rps-ws">Ya formas parte del corazón mío.</div><div class="rps-wi">${[0,1,2].map(k=>`<i data-rps-img="${k}"${wi[k]?` style="background-image:url(${wi[k]})"`:''}></i>`).join('')}</div></div>`;
+ const wg=`<div class="rps-wg"><div class="rps-wt">两个灵魂的相遇，从不是偶然。</div><div class="rps-ws">你早已成为我心脏的一部分。</div><div class="rps-wi">${[0,1,2].map(k=>`<i data-rps-img="${k}"${wi[k]?` style="background-image:url(${wi[k]})"`:''}></i>`).join('')}</div></div>`;
  return`<div class="rps${w.l?' lt':''}" style="${rpsWpStyle(w)}"><div class="rps-sb"><div class="rps-sbi"><div class="rps-sbl"><span>无服务</span>${RPS_WIFI}</div><span class="rps-t" id="rps-t">${n.t}</span><div class="rps-sbr">${RPS_BAT(.88)}</div></div></div>
 <div class="rps-in"><div class="rps-grid">
-<div class="rps-app"><span class="rps-ic cal" style="--g:#fff"><span class="rps-cw">${wd}</span><span class="rps-cd">${n.d.getDate()}</span></span><b>Calendar</b></div>
-<div class="rps-app"><span class="rps-ic" style="--g:#000"><svg class="full" viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="#fff"/>${nums}<line id="rps-h" x1="50" y1="50" x2="50" y2="29" stroke="#111" stroke-width="3.6" stroke-linecap="round" transform="rotate(${n.h} 50 50)"/><line id="rps-m" x1="50" y1="50" x2="50" y2="17" stroke="#111" stroke-width="2.6" stroke-linecap="round" transform="rotate(${n.m} 50 50)"/><circle cx="50" cy="50" r="2.8" fill="#ff3b30"/></svg></span><b>Clock</b></div>
+<div class="rps-app"><span class="rps-ic cal" style="--g:#fff"><span class="rps-cw">${wd}</span><span class="rps-cd">${n.d.getDate()}</span></span><b>日历</b></div>
+<div class="rps-app"><span class="rps-ic" style="--g:#000"><svg class="full" viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="#fff"/>${nums}<line id="rps-h" x1="50" y1="50" x2="50" y2="29" stroke="#111" stroke-width="3.6" stroke-linecap="round" transform="rotate(${n.h} 50 50)"/><line id="rps-m" x1="50" y1="50" x2="50" y2="17" stroke="#111" stroke-width="2.6" stroke-linecap="round" transform="rotate(${n.m} 50 50)"/><circle cx="50" cy="50" r="2.8" fill="#ff3b30"/></svg></span><b>时钟</b></div>
 ${rpsApp('notes',store)}${rpsApp('monologue',store)}
-<button class="rps-app" data-rps-settings><span class="rps-ic" style="--g:linear-gradient(#c9cbd1,#8e9098)">${RPS_GEAR}</span><b>Settings</b></button>
-<button class="rps-app" data-rps-contacts><span class="rps-ic" style="--g:linear-gradient(#f0f1f5,#cfd2da)">${RPS_USER}</span><b>Contacts</b></button>
+<button class="rps-app" data-rps-settings><span class="rps-ic" style="--g:linear-gradient(#c9cbd1,#8e9098)">${RPS_GEAR}</span><b>设置</b></button>
+<button class="rps-app" data-rps-contacts><span class="rps-ic" style="--g:linear-gradient(#f0f1f5,#cfd2da)">${RPS_USER}</span><b>通讯录</b></button>
 ${rpsApp('shop',store)}
 ${rpsApp('safari',store)}
 </div>${wg}<div class="rps-dots"><i class="on"></i><i></i></div></div>
@@ -3951,6 +3951,9 @@ function rpsHomeBind(p){
 if(!window.__rpsTick)window.__rpsTick=setInterval(()=>{const n=rpsNow();['rps-t','rpl-t'].forEach(i=>{const e=document.getElementById(i);if(e)e.textContent=n.t});const h=document.getElementById('rps-h'),m=document.getElementById('rps-m');if(h)h.setAttribute('transform','rotate('+n.h+' 50 50)');if(m)m.setAttribute('transform','rotate('+n.m+' 50 50)')},10000);
 function rolePhoneRender(){
  const root=$('#rp-body');if(!root)return;{const v=$('#v-rolephones');if(v)v.classList.toggle('rpk',!rolePhoneActiveApp||!['message','monologue','notes','phone','music','twitter','shop','safari'].includes(rolePhoneActiveApp))}
+ {const v=$('#v-rolephones');let eb=v&&v.querySelector('#rp-float-back');
+  if(v&&!eb){eb=document.createElement('button');eb.id='rp-float-back';eb.type='button';eb.setAttribute('aria-label','退出查手机');eb.innerHTML='‹';eb.onclick=()=>{rolePhoneActiveApp='';rolePhonePersonaId='';if(typeof back==='function')back()};v.appendChild(eb)}
+  if(eb)eb.style.display='flex';}
  if(!rolePhonePersonaId){$('#rp-title').textContent='iPhone';$('#rp-actions').innerHTML='';const ps=S.personas.filter(p=>!p.blocked&&p.boundUser===S.activeUserProfile);root.innerHTML=rpsLock(ps);rpsLockBind(ps);
    return;
  }
@@ -4212,7 +4215,7 @@ async function rpHlGen(id,quiet){
 }
 /* ===== Shopping app ===== */
 const RPS_SHOP='<svg class="full" viewBox="0 0 100 100"><defs><linearGradient id="rpssh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3f8fe3"/><stop offset="1" stop-color="#9ccff6"/></linearGradient></defs><rect x="22" y="14" width="40" height="40" fill="#d9d9dc"/><text x="42" y="25" text-anchor="middle" font-size="9" font-weight="700" font-family="serif" fill="#222">News</text><path d="M26 30h32M26 35h32M26 40h32" stroke="#bdbdc2" stroke-width="1.4"/><rect x="8" y="36" width="30" height="46" fill="#f6c232"/><text x="12" y="46" font-size="7.5" font-weight="700" font-family="sans-serif" fill="#3a3a3a">ART</text><circle cx="23" cy="57" r="6" fill="#3aa0ee"/><rect x="12" y="66" width="11" height="11" fill="#ee4438"/><path d="M26 78l6-9 6 9z" fill="#fff" opacity=".85"/><rect x="32" y="27" width="31" height="55" fill="url(#rpssh)"/><text x="47.5" y="36" text-anchor="middle" font-size="7" font-weight="700" font-family="serif" fill="#1c2f86">TRAVEL</text><path d="M47.5 48c1.3 0 2.2 1 2.2 3v7l9 5v3l-9-3v6l3 2.5v2.5l-5.2-1.5-5.2 1.5v-2.5l3-2.5v-6l-9 3v-3l9-5v-7c0-2 .9-3 2.2-3z" fill="#fff"/><rect x="58" y="36" width="34" height="46" fill="#5cc043"/><text x="75" y="45" text-anchor="middle" font-size="6.6" font-weight="700" font-family="serif" fill="#fff">SPORTS</text><circle cx="75" cy="58" r="7.5" fill="#e6ee45"/><path d="M69.5 52.8c3 3 3 9.4 0 12.4M80.5 52.8c-3 3-3 9.4 0 12.4" fill="none" stroke="#fff" stroke-width="1.2"/><path d="M60 82l5-12h20l5 12M62.5 76h25M75 70v12" fill="none" stroke="#fff" stroke-width="1.2"/></svg>';
-RPS_IC.shop={l:'Shopping',g:'#fff',h:RPS_SHOP};
+RPS_IC.shop={l:'购物',g:'#fff',h:RPS_SHOP};
 ROLE_PHONE_APPS.push({id:'shop',name:'Shopping',icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8h14l1 12H4z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/></svg>',desc:'最近购买与购物车'});
 const SH_LANG_RULE='语言规则：先判断角色的母语或日常语言。如果不是简体中文（英语、日语、韩语、法语等），商品标题 title、规格 spec、reason 都用该外语写，并加 titleTr（标题的简体中文翻译）、specTr（规格的简体中文翻译）和 tr（reason 的简体中文翻译）；如果是中文角色，不要写 titleTr、specTr 和 tr。店铺名 shop 写成像真实店铺的名字即可。';
 const HL_LANG_RULE='语言规则：先判断角色的母语或日常语言。如果不是简体中文（英语、日语、韩语、法语等），measures 里的 note、hr 和 bp 里的 reason 都用该外语写，并分别加 noteTr、reasonTr（简体中文翻译）；身体量测的 name（身高、体重等）保持中文；如果是中文角色，不要写 noteTr 和 reasonTr。';
@@ -4320,7 +4323,7 @@ async function rpShGen(id,quiet){
  finally{const e2=$('#rp-body .sh');if(e2)e2.classList.remove('busy')}
 }
 /* ===== Safari app ===== */
-RPS_IC.safari={l:'Safari',g:'#fff',h:RPS_SAFARI};
+RPS_IC.safari={l:'浏览器',g:'#fff',h:RPS_SAFARI};
 ROLE_PHONE_APPS.push({id:'safari',name:'Safari',icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg>',desc:'收藏、私密浏览与浏览记录'});
 let rolePhoneSfTab=2;const rolePhoneSfCol=new Set();
 const SF_LANG_RULE='语言规则：先判断角色的母语或日常语言。如果不是简体中文（英语、日语、韩语、法语等），每条的 title（页面标题或搜索词）和网址里的关键词都用该外语写，并加 titleTr（title 的简体中文翻译）；如果是中文角色，不要写 titleTr。';
@@ -7369,6 +7372,8 @@ async function importLegacyBackup(file){
     tip('正在读取表情包…');
     const savedEmojis=await loadStore('savedEmojis');
     const emojiCats=await loadStore('emojiCategories');
+    tip('正在读取 API 预设…');
+    const apiPresetRaw=await loadStore('apiPresets');
     const greetByChar={};
     for(const m of messages){const md=m.metadata||{};if(m.role==='assistant'&&md.greeting){(greetByChar[m.charId]=greetByChar[m.charId]||[]).push(m.content||'');}}
     const charHandles=(metadata.socialAppData&&metadata.socialAppData.charHandles)||{};
@@ -7504,12 +7509,20 @@ async function importLegacyBackup(file){
       voiceEnabled:!!api.minimaxApiKey,voiceKey:api.minimaxApiKey||'',voiceBase:'https://api.minimax.io/v1',voiceModel:'speech-02-turbo',
       voiceId:'female-shaonv',voiceSpeed:1,voiceVol:1,voicePitch:0
     };
+    const apiPresetList=[];
+    {let pi=0;for(const x of apiPresetRaw){
+      const c=x.config||{};
+      const base=c.baseUrl||c.base||'',key=c.apiKey||c.key||'',model=c.model||'';
+      if(!base&&!key)continue;
+      pi++;
+      apiPresetList.push({id:'ap'+pi+'_'+Math.random().toString(36).slice(2,6),name:(x.name||('预设'+pi)).slice(0,24),base,key,model,temp:c.temperature!=null?c.temperature:0.8,hist:30,stream:c.stream!==false});
+    }}
     const obj={
       cfg,me:{name:'我',handle:'me',bio:'',avatar:''},
       userProfiles:[{id:au,name:'我',handle:'me',bio:'',avatar:''}],
       activeUserProfile:au,personas,chats,chatsByUser:{[au]:chats},memByUser:{[au]:{}},cc,worlds,
       wbSeen:worlds.map(w=>w.id),posts,diaries:diaryList,
-      apiPresets:[],imagePresets:[],secondaryPresets:[],stickers:stickerList,stickerGroups,
+      apiPresets:apiPresetList,imagePresets:[],secondaryPresets:[],stickers:stickerList,stickerGroups,
       themes:[],fonts:[],fontPresets:[],fontActive:'sys',fontScale:100,npcs:[],ctcGroups:[],postDecorations:[],
       desktop:{wallpaper:(metadata.theme&&metadata.theme.wallpaper)||'',icons:{},widgets:[],order:{}},
       theme:(metadata.theme&&metadata.theme.darkMode)?'dark':'light',
@@ -13927,6 +13940,7 @@ box-shadow:inset 0 0 0 1px rgba(255,255,255,.65),inset 0 1px 0 rgba(255,255,255,
 .iff .iff-tabs button.on{color:var(--ink);border-bottom:1.5px solid var(--ink)}
 /* 返回按钮更醒目 */
 .view>.bar>.bk[data-back]{display:inline-flex;align-items:center;justify-content:center;min-width:38px;height:38px;border-radius:12px;background:rgba(128,128,128,.14);font-size:24px;padding:0 6px 3px;margin-right:2px}
+#rp-float-back{position:fixed;left:12px;top:calc(env(safe-area-inset-top,0px) + 50px);z-index:9;width:44px;height:44px;border-radius:22px;border:0;background:rgba(0,0,0,.55);color:#fff;font-size:27px;line-height:1;display:flex;align-items:center;justify-content:center;padding:0 4px 4px;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:0 4px 14px rgba(0,0,0,.25)}
 </style>
 </body>
 </html>
