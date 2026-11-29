@@ -8280,7 +8280,7 @@ window.__sbSchedule = sbSchedule;
       + '<input id="sb-url" placeholder="项目 URL：https://xxxx.supabase.co" value="' + esc(c.url) + '" autocomplete="off" autocapitalize="off">'
       + '<input id="sb-key" type="password" placeholder="anon public key（eyJ… 开头）" value="' + esc(c.key) + '" autocomplete="off">'
       + '<input id="sb-dev" placeholder="设备密钥（自动生成，换设备想共用就填同一个）" value="' + esc(c.device) + '" autocomplete="off">'
-      + '<div class="mc-row" style="display:flex;gap:8px;margin-top:8px"><button class="btn" id="sb-push" type="button">立即同步</button><button class="btn" id="sb-pull" type="button">从云端恢复</button><button class="btn" id="sb-save" type="button">保存</button></div>'
+      + '<div class="mc-row" style="display:flex;gap:8px;margin-top:8px"><button class="btn" id="sb-push" type="button">立即同步</button><button class="btn" id="sb-pull" type="button">从云端恢复</button><button class="btn" id="sb-save" type="button">保存</button><button class="btn" id="sb-diag" type="button">连通性诊断</button></div>'
       + '<p class="note" id="sb-out">' + (c.lastAt ? ('上次同步：' + new Date(c.lastAt).toLocaleString('zh-CN') + '（' + Math.round(c.lastBytes / 1048576 * 10) / 10 + 'MB）') : '数据只存在本机，开启后才会加密分片上传。') + '</p>'
       + '</div>');
     const out = (t) => { const el = document.querySelector('#sb-out'); if (el) el.textContent = t };
@@ -8297,8 +8297,30 @@ window.__sbSchedule = sbSchedule;
       try { const r = await sbPushNow(); out('同步完成：' + r.chunks + ' 片 / ' + (Math.round(r.bytes / 1048576 * 10) / 10) + 'MB，本次上传 ' + r.uploaded + ' 片，跳过 ' + r.skipped + ' 片') }
       catch (e) { out('同步失败：' + ((e && e.message) || e)) }
     };
-    const lb = document.querySelector('#sb-pull'); if (lb) lb.onclick = async () => {
+    const dbg = document.querySelector('#sb-diag'); if (dbg) dbg.onclick = async () => {
       readCfg();
+      const base = String(c.url || '').replace(/\/+$/, '');
+      const outEl = document.querySelector('#sb-out');
+      if (outEl) outEl.style.whiteSpace = 'pre-line';
+      if (!base) return out('先填项目 URL');
+      const lines = [];
+      const tryOne = async (label, headers) => {
+        const t0 = performance.now();
+        try {
+          const r = await fetch(base + '/rest/v1/xsj_state?select=device&limit=1', { headers, signal: AbortSignal.timeout(15000) });
+          const txt = await r.text();
+          lines.push(label + ' → HTTP ' + r.status + ' · ' + Math.round(performance.now() - t0) + 'ms · ' + txt.slice(0, 90));
+        } catch (e) {
+          lines.push(label + ' → 失败：' + ((e && e.message) || e));
+        }
+        out(lines.join('\n'));
+      };
+      out('诊断中…');
+      await tryOne('① 仅 apikey', { apikey: c.key, authorization: 'Bearer ' + c.key });
+      await tryOne('② apikey + x-device', { apikey: c.key, authorization: 'Bearer ' + c.key, 'x-device': c.device });
+      await tryOne('③ apikey + x-client-info', { apikey: c.key, authorization: 'Bearer ' + c.key, 'x-client-info': c.device });
+    };
+    const lb = document.querySelector('#sb-pull'); if (lb) lb.onclick = async () => {      readCfg();
       if (!confirm('用云端数据覆盖本机数据？建议先导出备份。')) return;
       out('恢复中…');
       try { const r = await sbPullNow(); out('已恢复 ' + (Math.round(r.bytes / 1048576 * 10) / 10) + 'MB，正在刷新…'); setTimeout(() => location.reload(), 600) }
