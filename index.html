@@ -2496,7 +2496,7 @@ setTimeout(function(){finish(false)},7600);
     <button class="app" data-go="app"><i data-ic="ch"></i>聊天</button>
     <button class="app" data-go="worlds"><i data-ic="bk"></i>世界书</button>
     <button class="app" data-go="personas"><i data-ic="ct"></i>联系人设定</button>
-    <button class="app" data-go="settings"><i data-ic="st"></i>设置</button>
+    <button class="app" data-go="settings"><i data-ic="st"></i>设置</button><button class="app" data-go="theater"><i class="diary-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="13" rx="2"/><path d="M3 8.5h18M8 21h8M12 17.5V21"/><path d="M7 6.5h.01M10 6.5h.01"/></svg></i><span>小剧场</span></button>
   </div>
 </section>
 
@@ -3114,7 +3114,7 @@ setTimeout(function(){finish(false)},7600);
       <button class="ios-row" data-setting-section="prompt"><span class="ios-icon" aria-hidden="true"><svg viewBox="0 0 24 24" class="filled"><path d="M12 2.5 14.4 9.6 21.5 12l-7.1 2.4L12 21.5l-2.4-7.1L2.5 12l7.1-2.4L12 2.5Z"/></svg></span><span>AI 扮演提示词</span><span class="chev">›</span></button><button class="ios-row" data-setting-section="memory"><span class="ios-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h8"/></svg></span><span>记忆模式</span><span class="ios-value" id="ios-memory-mode">传统记忆</span><span class="chev">›</span></button>
       <button class="ios-row" data-setting-section="system"><span class="ios-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg></span><span>系统（保活与通知）</span><span class="chev">›</span></button>
       <button class="ios-row" data-setting-section="fball"><span class="ios-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.2"/></svg></span><span>悬浮球</span><span class="chev">›</span></button>
-      <button class="ios-row" data-setting-section="data"><span class="ios-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v5c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 10v5c0 1.7 3.6 3 8 3s8-1.3 8-3v-5M4 15v4c0 1.7 3.6 3 8 3s8-1.3 8-3v-4"/></svg></span><span>数据与备份</span><span class="chev">›</span></button><button class="ios-row" data-theater-open type="button"><span class="ios-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H4z"/><path d="M9 20h6M12 16v4"/></svg></span><span>小剧场</span><span class="chev">›</span></button>
+      <button class="ios-row" data-setting-section="data"><span class="ios-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v5c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 10v5c0 1.7 3.6 3 8 3s8-1.3 8-3v-5M4 15v4c0 1.7 3.6 3 8 3s8-1.3 8-3v-4"/></svg></span><span>数据与备份</span><span class="chev">›</span></button>
     </div>
     <p class="note" style="padding:0 5px">选择一个分类进行设置。</p>
   </div>
@@ -8281,16 +8281,26 @@ window.__sbSchedule = sbSchedule;
     const host = document.querySelector('#settings-data .card');
     if (!host || host.querySelector('#sb-box')) return;
     const c = sbCfg();
+    const fb = (id, label, ph, val, type) => '<div style="margin-top:12px">'
+      + '<div style="font-size:12px;font-weight:600;color:var(--sub);margin:0 0 5px 2px">' + label + '</div>'
+      + '<input id="' + id + '" type="' + (type || 'text') + '" placeholder="' + ph + '" value="' + esc(val || '') + '" autocomplete="off" autocapitalize="off" style="width:100%;box-sizing:border-box;height:46px;font-size:16px;padding:0 14px;border:1px solid var(--line);border-radius:12px;background:var(--fld);color:var(--text)">'
+      + '</div>';
     host.insertAdjacentHTML('beforeend',
-      '<div id="sb-box" style="margin-top:16px;padding-top:14px;border-top:1px solid var(--line)">'
+      '<div id="sb-box" style="margin-top:18px;padding-top:16px;border-top:1px solid var(--line)">'
       + '<div class="cap" style="margin-top:0">云同步（Supabase）</div>'
-      + '<label class="chk"><input type="checkbox" id="sb-on" ' + (c.on ? 'checked' : '') + '>开启后台静默同步（本地优先，联网时补传）</label>'
-      + '<input id="sb-proxy" placeholder="可选：代理地址 https://xxx.vercel.app（连不上 supabase 时填这个）" value="' + esc(c.proxy) + '" autocomplete="off" autocapitalize="off">'
-      + '<input id="sb-url" placeholder="项目 URL：https://xxxx.supabase.co" value="' + esc(c.url) + '" autocomplete="off" autocapitalize="off">'
-      + '<input id="sb-key" type="password" placeholder="anon public key（eyJ… 开头）" value="' + esc(c.key) + '" autocomplete="off">'
-      + '<input id="sb-dev" placeholder="设备密钥（自动生成，换设备想共用就填同一个）" value="' + esc(c.device) + '" autocomplete="off">'
-      + '<div class="mc-row" style="display:flex;gap:8px;margin-top:8px"><button class="btn" id="sb-push" type="button">立即同步</button><button class="btn" id="sb-pull" type="button">从云端恢复</button><button class="btn" id="sb-save" type="button">保存</button><button class="btn" id="sb-diag" type="button">连通性诊断</button></div>'
-      + '<p class="note" id="sb-out">' + (c.lastAt ? ('上次同步：' + new Date(c.lastAt).toLocaleString('zh-CN') + '（' + Math.round(c.lastBytes / 1048576 * 10) / 10 + 'MB）') : '数据只存在本机，开启后才会加密分片上传。') + '</p>'
+      + '<label class="chk" style="display:flex;align-items:center;gap:10px;margin:10px 0 0;font-size:14px;line-height:1.5"><input type="checkbox" id="sb-on" ' + (c.on ? 'checked' : '') + '>开启后台静默同步</label>'
+      + '<p class="note" style="margin:6px 0 0">本地优先写入，联网后自动补传；断网 30 秒重试。</p>'
+      + fb('sb-proxy', '代理地址（推荐填，手机上必须走代理）', 'https://linxxno.netlify.app/.netlify/functions/proxy', c.proxy)
+      + fb('sb-url', 'Supabase 项目 URL', 'https://xxxx.supabase.co', c.url)
+      + fb('sb-key', 'anon public key', 'eyJhbGciOi…', c.key, 'password')
+      + fb('sb-dev', '设备密钥（多设备共用就填同一个）', '自动生成', c.device)
+      + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px">'
+      + '<button class="btn fill" id="sb-push" type="button" style="margin:0;height:46px;font-size:15px">立即同步</button>'
+      + '<button class="btn" id="sb-pull" type="button" style="margin:0;height:46px;font-size:15px">从云端恢复</button>'
+      + '<button class="btn" id="sb-save" type="button" style="margin:0;height:44px;font-size:15px">保存设置</button>'
+      + '<button class="btn" id="sb-diag" type="button" style="margin:0;height:44px;font-size:15px">连通性诊断</button>'
+      + '</div>'
+      + '<p class="note" id="sb-out" style="margin:10px 0 0;white-space:pre-line;word-break:break-word;font-size:12px;line-height:1.6">' + (c.lastAt ? ('上次同步：' + new Date(c.lastAt).toLocaleString('zh-CN') + '（' + Math.round(c.lastBytes / 1048576 * 10) / 10 + 'MB）') : '还没同步过。填好上面几项后点「保存设置」再点「立即同步」。') + '</p>'
       + '</div>');
     const out = (t) => { const el = document.querySelector('#sb-out'); if (el) el.textContent = t };
     const readCfg = () => {
