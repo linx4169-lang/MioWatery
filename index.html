@@ -124,24 +124,13 @@ svg{width:20px;height:20px;flex:none}
 .pi p{margin:8px 0}
 .profile-tabs{display:flex;width:100%;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none;flex:none}.profile-tabs button{flex:1;min-width:max-content;padding:13px 12px 10px;color:#a3a3a3;font-size:15px;font-weight:600;border-bottom:3px solid transparent;white-space:nowrap}.profile-tabs button.on{color:var(--ink);border-bottom-color:var(--ink)}
 .decor-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.decor-img{position:relative;aspect-ratio:1.6;overflow:hidden;border-radius:0;background:#e5e5e5;display:block;border:0}.decor-img img{width:100%;height:100%;object-fit:cover;display:block}.decor-img .slot-plus{position:absolute;inset:0;display:grid;place-items:center;color:#999;font-size:24px;pointer-events:none}.decor-img button{position:absolute;right:5px;top:5px;width:24px;height:24px;border-radius:50%;background:#0009;color:#fff;font-size:18px;line-height:1;z-index:2}
-async function makeVoice(text,pid){
+async function makeVoice(text){
  const c=S.cfg||{};if(!c.voiceEnabled)return 'simulated-voice';if(!c.voiceKey)throw new Error('请先到设置 → 语音接入（MiniMax）填写 API Key');
- let pv=null;try{const _p=pid?P(pid):null;if(_p&&_p.voice&&_p.voice.voiceId)pv=_p.voice}catch(_){}
- const _model=(pv&&pv.model)||c.voiceModel||'speech-02-turbo',_vid=(pv&&pv.voiceId)||c.voiceId||'female-shaonv',_spd=(pv&&pv.speed)||c.voiceSpeed;
- const _b0=(c.voiceBase||'https://api.minimax.io/v1').replace(/\/+$/,''),_alt=/minimaxi\.com/i.test(_b0)?'https://api.minimax.io/v1':'https://api.minimaxi.com/v1',_bases=[_b0];if(_alt!==_b0)_bases.push(_alt);
- const body={model:_model,text:String(text).slice(0,10000),stream:false,voice_setting:{voice_id:_vid,speed:Number(_spd)||1,vol:c.voiceVol==null?1:Number(c.voiceVol),pitch:Number(c.voicePitch)||0},audio_setting:{sample_rate:32000,bitrate:128000,format:'mp3',channel:1}};
- let j=null,_lastErr=null;
- for(const _base of _bases){
-  const url=_base+'/t2a_v2'+(c.voiceGroupId?'?GroupId='+encodeURIComponent(c.voiceGroupId):'');let res;
-  try{res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+c.voiceKey},body:JSON.stringify(body)})}catch(e){_lastErr=new Error('网络错误：'+((e&&e.message)||e));continue}
-  if(!res.ok){_lastErr=new Error('HTTP '+res.status+'；请检查 API 地址、Key、Group ID 和 CORS');continue}
-  try{j=await res.json()}catch(e){_lastErr=new Error('接口返回的不是 JSON');continue}
-  if(j.base_resp&&j.base_resp.status_code&&j.base_resp.status_code!==0){_lastErr=new Error((j.base_resp.status_msg||('MiniMax 错误 '+j.base_resp.status_code))+'（'+_base+'）');j=null;continue}
-  _lastErr=null;break;
- }
- if(_lastErr)throw _lastErr;let hex=j&&j.data&&j.data.audio;if(!hex)throw new Error('接口没有返回 data.audio 音频数据');const bytes=new Uint8Array(hex.length/2);for(let i=0;i<bytes.length;i++)bytes[i]=parseInt(hex.substr(i*2,2),16);const blob=new Blob([bytes],{type:'audio/mpeg'});return await new Promise((resolve,reject)=>{const rd=new FileReader();rd.onload=()=>resolve(rd.result);rd.onerror=()=>reject(new Error('音频读取失败'));rd.readAsDataURL(blob)});
+ let base=(c.voiceBase||'https://api.minimax.io/v1').replace(/\/+$/,'');let url=base+'/t2a_v2';if(c.voiceGroupId)url+='?GroupId='+encodeURIComponent(c.voiceGroupId);
+ const body={model:c.voiceModel||'speech-02-turbo',text:String(text).slice(0,10000),stream:false,voice_setting:{voice_id:c.voiceId||'female-shaonv',speed:Number(c.voiceSpeed)||1,vol:c.voiceVol==null?1:Number(c.voiceVol),pitch:Number(c.voicePitch)||0},audio_setting:{sample_rate:32000,bitrate:128000,format:'mp3',channel:1}};
+ const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+c.voiceKey},body:JSON.stringify(body)});if(!res.ok)throw new Error('HTTP '+res.status+'；请检查 API 地址、Key、Group ID 和 CORS');const j=await res.json();if(j.base_resp&&j.base_resp.status_code&&j.base_resp.status_code!==0)throw new Error(j.base_resp.status_msg||('MiniMax 错误 '+j.base_resp.status_code));let hex=j.data&&j.data.audio;if(!hex)throw new Error('接口没有返回 data.audio 音频数据');const bytes=new Uint8Array(hex.length/2);for(let i=0;i<bytes.length;i++)bytes[i]=parseInt(hex.substr(i*2,2),16);const blob=new Blob([bytes],{type:'audio/mpeg'});return await new Promise((resolve,reject)=>{const rd=new FileReader();rd.onload=()=>resolve(rd.result);rd.onerror=()=>reject(new Error('音频读取失败'));rd.readAsDataURL(blob)});
 }
-function playVoice(src,transcript=''){try{if('speechSynthesis' in window)speechSynthesis.cancel()}catch(_e){}try{if(window.__voiceAudio){window.__voiceAudio.pause();window.__voiceAudio.currentTime=0;window.__voiceAudio=null}}catch(_e){}if(src==='simulated-voice'){if('speechSynthesis' in window){try{const u=new SpeechSynthesisUtterance(transcript||'这是一条模拟语音消息');u.lang='zh-CN';speechSynthesis.speak(u)}catch(e){toast('当前浏览器无法播放模拟语音')}}else toast('这是一条模拟语音消息：'+(transcript||''));return}try{const a=new Audio(src);window.__voiceAudio=a;a.onended=function(){if(window.__voiceAudio===a)window.__voiceAudio=null};a.play().catch(()=>{if(window.__voiceAudio===a)window.__voiceAudio=null;toast('浏览器未允许自动播放，请再点一次语音按钮')})}catch(e){toast('无法播放这条语音')}}
+function playVoice(src,transcript=''){if(src==='simulated-voice'){if('speechSynthesis' in window){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(transcript||'这是一条模拟语音消息');u.lang='zh-CN';speechSynthesis.speak(u)}catch(e){toast('当前浏览器无法播放模拟语音')}}else toast('这是一条模拟语音消息：'+(transcript||''));return}try{const a=new Audio(src);a.play().catch(()=>toast('浏览器未允许自动播放，请再点一次语音按钮'))}catch(e){toast('无法播放这条语音')}}
 /* chat */
 #msgs{flex:1;overflow-y:auto;padding:12px 14px;display:flex;flex-direction:column;gap:4px;--chat-font-size:14px}
 .dd{align-self:center;display:flex;align-items:center;gap:6px;background:var(--ai);color:var(--t2);border-radius:16px;padding:7px 14px;font-size:13px;margin:14px 0 8px}
@@ -3115,48 +3104,48 @@ setTimeout(function(){finish(false)},7600);
 </section>
 
 <section class="view" id="v-settings">
-  <div class="bar"><button class="bk" data-back>‹</button><h2>设置</h2></div>
+  <div class="bar"><button class="bk" data-back>‹</button><h2>Settings</h2></div>
   <div class="body" id="settings-main">
-    <button class="ios-account row" id="open-settings-profile" type="button" style="width:100%;text-align:left"><div class="av" id="m-av"></div><div><p id="ios-name">我的资料</p><small>头像、账号与简介</small></div><span class="chev">›</span></button>
+    <button class="ios-account row" id="open-settings-profile" type="button" style="width:100%;text-align:left"><div class="av" id="m-av"></div><div><p id="ios-name">My Profile</p><small>Avatar, account and bio</small></div><span class="chev">›</span></button>
     <div class="ios-group">
-      <button class="ios-row" data-setting-section="appearance"><span class="ios-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg></span><span>外观</span><span class="ios-value" id="ios-theme">白天</span><span class="chev">›</span></button>
-      <button class="ios-row" data-setting-section="innervoice"><span class="ios-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-4 3v-3H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/><path d="M8 10h8M8 13h5"/></svg></span><span>心声</span><span class="chev">›</span></button>
-      <button class="ios-row" data-setting-section="api"><span class="ios-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.8"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.8"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.8"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.8"/></svg></span><span>模型与 API</span><span class="chev">›</span></button><button class="ios-row" data-setting-section="imageapi"><span class="ios-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9" r="1.5"/><path d="m4 17 5-5 3.5 3 3-4 4.5 6"/></svg></span><span>生图 API</span><span class="chev">›</span></button><button class="ios-row" data-setting-section="voice"><span class="ios-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3m-4 0h8"/></svg></span><span>语音（MiniMax）</span><span class="chev">›</span></button>
-      <button class="ios-row" data-setting-section="prompt"><span class="ios-icon" aria-hidden="true"><svg viewBox="0 0 24 24" class="filled"><path d="M12 2.5 14.4 9.6 21.5 12l-7.1 2.4L12 21.5l-2.4-7.1L2.5 12l7.1-2.4L12 2.5Z"/></svg></span><span>AI 扮演提示词</span><span class="chev">›</span></button><button class="ios-row" data-setting-section="memory"><span class="ios-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h8"/></svg></span><span>记忆模式</span><span class="ios-value" id="ios-memory-mode">传统记忆</span><span class="chev">›</span></button>
-      <button class="ios-row" data-setting-section="system"><span class="ios-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg></span><span>系统（保活与通知）</span><span class="chev">›</span></button>
-      <button class="ios-row" data-setting-section="fball"><span class="ios-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.2"/></svg></span><span>悬浮球</span><span class="chev">›</span></button>
-      <button class="ios-row" data-setting-section="data"><span class="ios-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v5c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 10v5c0 1.7 3.6 3 8 3s8-1.3 8-3v-5M4 15v4c0 1.7 3.6 3 8 3s8-1.3 8-3v-4"/></svg></span><span>数据与备份</span><span class="chev">›</span></button>
+      <button class="ios-row" data-setting-section="appearance"><span class="ios-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg></span><span>Appearance</span><span class="ios-value" id="ios-theme">Light</span><span class="chev">›</span></button>
+      <button class="ios-row" data-setting-section="innervoice"><span class="ios-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-4 3v-3H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/><path d="M8 10h8M8 13h5"/></svg></span><span>Inner Voice</span><span class="chev">›</span></button>
+      <button class="ios-row" data-setting-section="api"><span class="ios-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.8"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.8"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.8"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.8"/></svg></span><span>Models & API</span><span class="chev">›</span></button><button class="ios-row" data-setting-section="imageapi"><span class="ios-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9" r="1.5"/><path d="m4 17 5-5 3.5 3 3-4 4.5 6"/></svg></span><span>Image Generation API</span><span class="chev">›</span></button><button class="ios-row" data-setting-section="voice"><span class="ios-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3m-4 0h8"/></svg></span><span>Voice (MiniMax)</span><span class="chev">›</span></button>
+      <button class="ios-row" data-setting-section="prompt"><span class="ios-icon" aria-hidden="true"><svg viewBox="0 0 24 24" class="filled"><path d="M12 2.5 14.4 9.6 21.5 12l-7.1 2.4L12 21.5l-2.4-7.1L2.5 12l7.1-2.4L12 2.5Z"/></svg></span><span>AI Roleplay Prompt</span><span class="chev">›</span></button><button class="ios-row" data-setting-section="memory"><span class="ios-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h8"/></svg></span><span>Memory Mode</span><span class="ios-value" id="ios-memory-mode">Traditional Memory</span><span class="chev">›</span></button>
+      <button class="ios-row" data-setting-section="system"><span class="ios-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg></span><span>System (Keep Alive & Notifications)</span><span class="chev">›</span></button>
+      <button class="ios-row" data-setting-section="fball"><span class="ios-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.2"/></svg></span><span>Floating Ball</span><span class="chev">›</span></button>
+      <button class="ios-row" data-setting-section="data"><span class="ios-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v5c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 10v5c0 1.7 3.6 3 8 3s8-1.3 8-3v-5M4 15v4c0 1.7 3.6 3 8 3s8-1.3 8-3v-4"/></svg></span><span>Data & Backup</span><span class="chev">›</span></button>
     </div>
-    <p class="note" style="padding:0 5px">选择一个分类进行设置。</p>
+    <p class="note" style="padding:0 5px">Choose a category to configure its settings.</p>
   </div>
   <div class="body settings-sub" id="settings-fball" style="display:none">
-    <div class="cap">悬浮球</div><div class="card"><label class="chk" style="margin-top:0"><input type="checkbox" id="c-fball">显示悬浮球</label><p class="note" style="margin-top:8px">开启后屏幕上会出现可拖动的小圆球，轻点可快速切换 API 预设，或一键回到主画面。</p><div class="fb-img"><span id="c-fball-prev" class="fb-prev"></span><div class="fb-act"><button class="btn fill" id="c-fball-img" type="button">更换图片</button><button class="btn" id="c-fball-img-clear" type="button">恢复默认</button></div></div><p class="note" style="margin-top:8px">支持相册图片、图片链接和 GIF 动图（GIF 不超过 3MB）。透明背景的 PNG 或 GIF 会按图片本身的形状显示，不带底圈。</p><label class="chk"><input type="checkbox" id="c-fball-round">将图片裁为圆形</label><div style="margin-top:14px"><div style="display:flex;justify-content:space-between;font-size:13px"><span>悬浮球大小</span><span id="c-fball-size-v">46px</span></div><input type="range" id="c-fball-size" min="28" max="96" step="1" style="width:100%;margin-top:8px"></div><label class="chk" style="margin-top:14px"><input type="checkbox" id="c-lyrwin">听歌时显示歌词悬浮窗</label><p class="note" style="margin-top:8px">听歌时退出音乐 App，会出现一个可上下拖动的歌词悬浮窗；左滑或右滑可收起到屏幕边缘，点边缘小标签再展开。</p></div>
+    <div class="cap">Floating Ball</div><div class="card"><label class="chk" style="margin-top:0"><input type="checkbox" id="c-fball">Show Floating Ball</label><p class="note" style="margin-top:8px">开启后屏幕上会出现可拖动的小圆球，轻点可快速切换 API 预设，或一键回到主画面。</p><div class="fb-img"><span id="c-fball-prev" class="fb-prev"></span><div class="fb-act"><button class="btn fill" id="c-fball-img" type="button">更换图片</button><button class="btn" id="c-fball-img-clear" type="button">恢复默认</button></div></div><p class="note" style="margin-top:8px">支持相册图片、图片链接和 GIF 动图（GIF 不超过 3MB）。透明背景的 PNG 或 GIF 会按图片本身的形状显示，不带底圈。</p><label class="chk"><input type="checkbox" id="c-fball-round">Crop Image to Circle</label><div style="margin-top:14px"><div style="display:flex;justify-content:space-between;font-size:13px"><span>Ball Size</span><span id="c-fball-size-v">46px</span></div><input type="range" id="c-fball-size" min="28" max="96" step="1" style="width:100%;margin-top:8px"></div><label class="chk" style="margin-top:14px"><input type="checkbox" id="c-lyrwin">Show Lyrics Window When Music Is Playing</label><p class="note" style="margin-top:8px">听歌时退出音乐 App，会出现一个可上下拖动的歌词悬浮窗；左滑或右滑可收起到屏幕边缘，点边缘小标签再展开。</p></div>
   </div>
   <div class="body settings-sub" id="settings-system" style="display:none">
-    <div class="cap">后台保活</div><div class="card"><label class="chk"><input type="checkbox" id="c-keepalive">后台保活（静音后台播放；在灵动岛 / 锁屏显示播放卡片）</label><p class="note">开启后会循环播放一段静音音频，降低系统挂起本应用的概率。角色发来的新消息会显示在播放卡片上。点击屏幕开始。音乐播放优先级更高。iOS 仍可能挂起应用。</p></div>
-    <div class="cap">消息通知</div><div class="card"><label class="chk"><input type="checkbox" id="c-notify">角色回复时显示横幅</label><button class="btn" id="notify-perm" type="button">开启系统通知</button><button class="btn" id="notify-test" type="button">发送测试通知（5 秒后）</button><p class="note" id="notify-status"></p></div>
+    <div class="cap">Keep Alive</div><div class="card"><label class="chk"><input type="checkbox" id="c-keepalive">Keep alive (silent background playback; show a playback card on Dynamic Island / Lock Screen)</label><p class="note">When enabled, a silent audio track loops so the system is less likely to suspend this app. Incoming character messages appear on the playback card. Tap the screen to start. Music playback takes priority. iOS may still suspend the app.</p></div>
+    <div class="cap">Message Notifications</div><div class="card"><label class="chk"><input type="checkbox" id="c-notify">Show a banner when a character replies</label><button class="btn" id="notify-perm" type="button">Enable System Notifications</button><button class="btn" id="notify-test" type="button">Send Test Notification (in 5s)</button><p class="note" id="notify-status"></p></div>
   </div>
   <div class="body settings-sub" id="settings-appearance" style="display:none">
-    <div class="cap">外观</div><div class="seg" id="c-theme"><button data-v="light">浅色</button><button data-v="dark">深色</button><button data-v="auto">跟随系统</button></div>
-    <div class="cap">状态栏</div><div class="card"><label style="margin-top:0">顶部状态栏避让（安卓浏览器全屏用）</label><select id="c-sat"><option value="auto">自动</option><option value="0">不留白</option><option value="24">24</option><option value="28">28</option><option value="32">32</option><option value="36">36</option><option value="40">40</option><option value="44">44</option><option value="48">48</option></select><p class="note">安卓浏览器「完整全屏」时，系统状态栏盖住聊天顶栏的话，选一个高度（小米常见 28–36）。只对当前这台设备生效；iOS 不需要。</p></div>
-    <div class="cap">字体</div><div class="card">
-      <label style="margin-top:0">当前字体</label><select id="font-select"></select>
+    <div class="cap">Appearance</div><div class="seg" id="c-theme"><button data-v="light">Light</button><button data-v="dark">Dark</button><button data-v="auto">System</button></div>
+    <div class="cap">Status Bar</div><div class="card"><label style="margin-top:0">顶部状态栏避让（安卓浏览器全屏用）</label><select id="c-sat"><option value="auto">自动</option><option value="0">不留白</option><option value="24">24</option><option value="28">28</option><option value="32">32</option><option value="36">36</option><option value="40">40</option><option value="44">44</option><option value="48">48</option></select><p class="note">安卓浏览器「完整全屏」时，系统状态栏盖住聊天顶栏的话，选一个高度（小米常见 28–36）。只对当前这台设备生效；iOS 不需要。</p></div>
+    <div class="cap">Font</div><div class="card">
+      <label style="margin-top:0">Current Font</label><select id="font-select"></select>
       <div class="font-preview" id="font-preview">Font预览 Aa 你好，世界 1234567890</div>
-      <div style="display:flex;gap:8px;margin-top:10px"><button class="btn" id="font-file" type="button" style="margin:0;flex:1">导入字体文件</button><button class="btn" id="font-url" type="button" style="margin:0;flex:1">粘贴字体链接</button></div>
-      <button class="btn del" id="font-del" type="button">删除选中的自定义字体</button>
-      <label>字体大小：<b id="font-scale-v">100%</b></label><input type="range" id="font-scale" min="80" max="140" step="2" style="width:100%;padding:0;border:0;background:none">
-      <button class="btn" id="font-scale-reset" type="button">重置字体大小</button>
+      <div style="display:flex;gap:8px;margin-top:10px"><button class="btn" id="font-file" type="button" style="margin:0;flex:1">Import Font File</button><button class="btn" id="font-url" type="button" style="margin:0;flex:1">Paste Font URL</button></div>
+      <button class="btn del" id="font-del" type="button">Delete Selected Custom Font</button>
+      <label>Font Size: <b id="font-scale-v">100%</b></label><input type="range" id="font-scale" min="80" max="140" step="2" style="width:100%;padding:0;border:0;background:none">
+      <button class="btn" id="font-scale-reset" type="button">Reset Font Size</button>
       <p class="note">支持 ttf、otf、woff、woff2。Font文件和字号只保存在本机。链接需要对方服务器允许跨域读取。字号在 iOS Safari 里对整体文字生效，个别固定字号的小字可能不跟着变。</p>
     </div>
-    <div class="cap">字体预设</div><div id="pz-font"></div><p class="note">点击预设即可应用。预设同时保存字体和字号。</p>
-    <div class="cap">桌面文字颜色</div><div class="card">
+    <div class="cap">Font Presets</div><div id="pz-font"></div><p class="note">Tap a preset to apply it. Presets save both font and size.</p>
+    <div class="cap">Desktop Text Color</div><div class="card">
       <div style="display:flex;align-items:center;gap:12px"><input type="color" id="dtc-input" style="width:56px;height:38px;padding:0;border:0;background:none;flex:none"><div style="flex:1;min-width:0"><div style="font-size:15px">桌面软件名称颜色</div><div class="note" id="dtc-state" style="margin:2px 0 0">跟随日夜间</div></div></div>
       <button class="btn" id="dtc-reset" type="button">恢复跟随日夜间</button>
       <p class="note">只改桌面上的软件名称（含底部栏），不影响小组件和软件图标。没设置自定义颜色时，白天用深色、夜间用浅色。</p><div style="display:flex;align-items:center;gap:12px;margin-top:14px"><input type="color" id="dtm-input" style="width:56px;height:38px;padding:0;border:0;background:none;flex:none"><div style="flex:1 1 0;min-width:0;white-space:nowrap"><div style="font-size:15px">桌面时间颜色</div><div class="note" id="dtm-state" style="margin:2px 0 0">默认</div></div><button class="btn" id="dtm-reset" type="button" style="margin:0;flex:none;width:auto;min-width:0;padding:8px 14px;white-space:nowrap">恢复</button></div><div style="display:flex;align-items:center;gap:12px;margin-top:14px"><input type="color" id="ddt-input" style="width:56px;height:38px;padding:0;border:0;background:none;flex:none"><div style="flex:1 1 0;min-width:0;white-space:nowrap"><div style="font-size:15px">桌面日期颜色</div><div class="note" id="ddt-state" style="margin:2px 0 0">默认</div></div><button class="btn" id="ddt-reset" type="button" style="margin:0;flex:none;width:auto;min-width:0;padding:8px 14px;white-space:nowrap">恢复</button></div>
     </div>
   </div>
   <div class="body settings-sub" id="settings-innervoice" style="display:none">
-    <div class="cap">心声预设</div><div class="card">
+    <div class="cap">Inner Voice Presets</div><div class="card">
       <label style="margin-top:0">心声预设</label><select id="vc-sel"></select>
       <div class="vc-row"><button class="btn" id="vc-new" type="button">新建</button><button class="btn" id="vc-ren" type="button">重命名</button><button class="btn del" id="vc-del" type="button">删除</button></div>
       <div class="vc-row"><button class="btn" id="vc-exp" type="button">导出当前预设</button><button class="btn" id="vc-imp" type="button">导入到当前预设</button></div>
@@ -3173,49 +3162,48 @@ setTimeout(function(){finish(false)},7600);
     </div>
   </div>
   <div class="body settings-sub" id="settings-api" style="display:none">
-    <div class="cap">API 设置</div><div class="card">
-      <label style="margin-top:0">API 地址（OpenAI 兼容）</label><input id="c-base" placeholder="https://api.openai.com/v1">
+    <div class="cap">API Settings</div><div class="card">
+      <label style="margin-top:0">API Base URL (OpenAI-compatible)</label><input id="c-base" placeholder="https://api.openai.com/v1">
       <label>API Key</label><input id="c-key" type="password" placeholder="sk-...">
-      <label>模型 ID</label><div style="display:flex;flex-direction:column;gap:8px"><input id="c-model" placeholder="手动输入模型 ID" style="width:100%;min-width:0"><button class="btn" id="pull-models" type="button" style="white-space:nowrap;width:100%;margin:0">拉取模型列表</button></div><label style="margin-top:10px">可用模型（点击选择）</label><select id="c-model-select" style="width:100%;padding:13px;border:1px solid var(--line);border-radius:12px;background:var(--fld);color:var(--text)"><option value="">先拉取模型</option></select><p class="note" id="models-result">填写 API 地址和 Key 后点击「拉取模型列表」，再从下方选择模型。</p>
+      <label>Model ID</label><div style="display:flex;flex-direction:column;gap:8px"><input id="c-model" placeholder="Enter a model ID manually" style="width:100%;min-width:0"><button class="btn" id="pull-models" type="button" style="white-space:nowrap;width:100%;margin:0">Fetch Models</button></div><label style="margin-top:10px">Available Models (tap to select)</label><select id="c-model-select" style="width:100%;padding:13px;border:1px solid var(--line);border-radius:12px;background:var(--fld);color:var(--text)"><option value="">Fetch models first</option></select><p class="note" id="models-result">Enter the API URL and key, then tap “Fetch Models”. Select a model below when ready.</p>
       <div style="display:none"><label>已保存的 API Presets</label><div style="display:flex;gap:8px;align-items:center"><select id="api-preset-select" style="flex:1;min-width:0;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--fld);color:var(--text)"><option value="">选择已保存预设</option></select><button class="btn" id="api-preset-load" type="button">使用</button></div><div style="margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--fld)"><label for="api-preset-name" style="display:block;margin:0 0 7px;font-weight:600;color:var(--text)">新预设名称</label><input id="api-preset-name" type="text" autocomplete="off" placeholder="例如：我的主力模型 API" style="display:block;width:100%;box-sizing:border-box;min-width:0;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--text);font-size:16px"><p class="note" style="margin:6px 0 10px">先在这里输入名称，再点下面的保存按钮。保存后下次可直接从上方列表选择。</p><div style="display:flex;gap:8px"><button class="btn fill" id="api-preset-save" type="button" style="flex:1">保存为预设</button><button class="btn" id="api-preset-delete" type="button">删除所选</button></div></div></div><div class="cap" style="margin-top:16px">API Presets</div><div id="pz-api"></div>
-      <div class="cap" style="margin-top:18px">副 API（可选，用于记忆总结）</div><p class="note">用于自动或手动的聊天记忆总结。留空则使用主 API。</p><label>副 API 地址</label><input id="c-secondary-base" placeholder="留空使用主 API 地址"><label>副 API Key</label><input id="c-secondary-key" type="password" placeholder="留空使用主 API Key"><label>副 API 模型 ID</label><input id="c-secondary-model" placeholder="留空使用主模型 ID">
-<div style="display:flex;gap:8px;margin-top:10px"><button class="btn" id="pull-sec-models" type="button" style="white-space:nowrap;margin:0">拉取模型列表</button></div><label style="margin-top:10px">可用模型（点击选择）</label><select id="c-sec-model-select" style="width:100%;padding:13px;border:1px solid var(--line);border-radius:12px;background:var(--fld);color:var(--text)"><option value="">先拉取模型</option></select><p class="note" id="sec-models-result">地址 / Key 留空则使用主 API。拉取模型后从列表选择。</p>
+      <div class="cap" style="margin-top:18px">Secondary API (optional, for memory summaries)</div><p class="note">Used for automatic or manual chat-memory summaries. Leave blank to use the primary API.</p><label>Secondary API URL</label><input id="c-secondary-base" placeholder="Leave blank to use primary API URL"><label>Secondary API Key</label><input id="c-secondary-key" type="password" placeholder="Leave blank to use primary API key"><label>Secondary API Model ID</label><input id="c-secondary-model" placeholder="Leave blank to use primary model ID">
+<div style="display:flex;gap:8px;margin-top:10px"><button class="btn" id="pull-sec-models" type="button" style="white-space:nowrap;margin:0">Fetch Models</button></div><label style="margin-top:10px">Available Models (tap to select)</label><select id="c-sec-model-select" style="width:100%;padding:13px;border:1px solid var(--line);border-radius:12px;background:var(--fld);color:var(--text)"><option value="">Fetch models first</option></select><p class="note" id="sec-models-result">Blank URL/key fields use the primary API. Fetch models and select one from the list.</p>
 <div style="display:none"><label>已保存的副 API Presets</label><div style="display:flex;gap:8px;align-items:center"><select id="sec-preset-select" style="flex:1;min-width:0;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--fld);color:var(--text)"><option value="">选择已保存预设</option></select><button class="btn" id="sec-preset-load" type="button" style="margin:0">使用</button></div><div style="margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--fld)"><label for="sec-preset-name" style="display:block;margin:0 0 7px;font-weight:600;color:var(--text)">新预设名称</label><input id="sec-preset-name" type="text" autocomplete="off" placeholder="例如：便宜的总结模型" style="display:block;width:100%;box-sizing:border-box;min-width:0;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--text);font-size:16px"><div style="display:flex;gap:8px;margin-top:10px"><button class="btn fill" id="sec-preset-save" type="button" style="flex:1">保存为预设</button><button class="btn" id="sec-preset-delete" type="button">删除所选</button></div></div></div><div class="cap" style="margin-top:16px">副 API Presets</div><div id="pz-sec"></div>
-      <label>温度（全局统一，所有聊天和预设都用这一个）</label><input id="c-temp" type="number" step="0.1" min="0" max="2">
-      <label>单次回复 token 上限（全局统一，0 表示不限制）</label><input id="c-maxtokens" type="number" step="64" min="0" placeholder="例如 2048，0 表示不限制">
-      <label>历史消息条数</label><input id="c-hist" type="number" min="0" max="100">
-      <label class="chk" style="margin-top:16px"><input type="checkbox" id="c-stream">流式输出</label>
+      <label>Temperature</label><input id="c-temp" type="number" step="0.1" min="0" max="2">
+      <label>Number of Previous Messages</label><input id="c-hist" type="number" min="0" max="100">
+      <label class="chk" style="margin-top:16px"><input type="checkbox" id="c-stream">Streaming Output</label>
       <label class="chk" style="margin-top:10px"><input type="checkbox" id="c-rsn">显示思维链（模型返回时才有）</label>
 </div>
-      <button class="btn fill" id="test">测试连接</button><p class="note" id="tres">浏览器直连需要接口支持跨域（CORS），否则请使用自己的代理。</p>
+      <button class="btn fill" id="test">Test Connection</button><p class="note" id="tres">Direct browser requests require CORS support. Otherwise, use your own proxy.</p>
     </div>
   </div>
   <div class="body settings-sub" id="settings-voice" style="display:none">
-    <div class="cap">语音模式</div><div class="card"><label class="chk" style="margin-top:0"><input id="c-voice-enabled" type="checkbox">启用真实语音（MiniMax）</label><p class="note" style="margin-top:8px">关闭时，语音消息显示可展开的文字波形，不合成音频；开启并保存后，MiniMax 会为发出的语音消息合成音频。需要填写 API Key。</p></div><div class="cap">MiniMax 语音合成</div><p class="note">从聊天左侧「＋」菜单发送我方语音；对方的文字回复也可以点「转语音」。</p>
+    <div class="cap">Voice Mode</div><div class="card"><label class="chk" style="margin-top:0"><input id="c-voice-enabled" type="checkbox">Enable Real Voice (MiniMax)</label><p class="note" style="margin-top:8px">When disabled, voice messages show an expandable text waveform without synthesized audio. When enabled and saved, MiniMax generates audio for sent voice messages. An API key is required.</p></div><div class="cap">MiniMax Speech Synthesis</div><p class="note">从聊天左侧「＋」菜单发送我方语音；对方的文字回复也可以点「转语音」。</p>
     <div class="card"><label style="margin-top:0">API URL</label><input id="c-voice-base" placeholder="https://api.minimax.io/v1">
     <label>API Key</label><input id="c-voice-key" type="password" placeholder="MiniMax API Key">
-    <label>Group ID（如需要）</label><input id="c-voice-group" placeholder="可选，按你的 MiniMax 账号要求填写">
-    <label>语音模型</label><input id="c-voice-model" placeholder="speech-02-turbo">
-    <label>音色 ID</label><input id="c-voice-id" placeholder="female-shaonv，例如系统支持的音色 ID">
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div><label>语速（0.5–2）</label><input id="c-voice-speed" type="number" min="0.5" max="2" step="0.1"></div><div><label>音量（0–2）</label><input id="c-voice-vol" type="number" min="0" max="2" step="0.1"></div><div><label>音调（-12–12）</label><input id="c-voice-pitch" type="number" min="-12" max="12" step="1"></div></div>
-    <button class="btn fill" id="save-voice-settings" type="button">保存语音设置</button><button class="btn" id="test-voice" type="button">测试语音</button>
-    <hr style="border:0;border-top:1px solid var(--line);margin:18px 0"><div class="cap" style="margin-top:0">语音世界书</div><p class="note">可以专门写角色说话的语气、停顿、情绪与音色要求。保存后作为普通世界书参与提示词注入。</p><button class="btn" id="add-voice-world" type="button">＋ 新建语音世界书</button><button class="btn" id="manage-voice-worlds" type="button">查看 / 管理世界书</button>
+    <label>Group ID (if required)</label><input id="c-voice-group" placeholder="可选，按你的 MiniMax 账号要求填写">
+    <label>Voice Model</label><input id="c-voice-model" placeholder="speech-02-turbo">
+    <label>Voice ID</label><input id="c-voice-id" placeholder="female-shaonv，例如系统支持的音色 ID">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div><label>Speed (0.5–2)</label><input id="c-voice-speed" type="number" min="0.5" max="2" step="0.1"></div><div><label>Volume (0–2)</label><input id="c-voice-vol" type="number" min="0" max="2" step="0.1"></div><div><label>Pitch (-12–12)</label><input id="c-voice-pitch" type="number" min="-12" max="12" step="1"></div></div>
+    <button class="btn fill" id="save-voice-settings" type="button">Save Voice Settings</button><button class="btn" id="test-voice" type="button">Test Voice</button>
+    <hr style="border:0;border-top:1px solid var(--line);margin:18px 0"><div class="cap" style="margin-top:0">Voice Worldbook</div><p class="note">可以专门写角色说话的语气、停顿、情绪与音色要求。保存后作为普通世界书参与提示词注入。</p><button class="btn" id="add-voice-world" type="button">＋ Add Voice Worldbook</button><button class="btn" id="manage-voice-worlds" type="button">View / Manage Worldbooks</button>
     </div>
   </div>
-  <div class="body settings-sub" id="settings-prompt" style="display:none"><div class="cap">全局 AI 扮演提示词</div><p class="note">所有角色共用的规则，会随每个联系人的人设提示词一起发送。</p><div class="card"><p class="note" style="margin:0 0 12px">全局提示词已经合并进第四页的「预设」App（线上预设里的模块）。原来写在这里的内容，现在是预设「水的预设」里的 The-World 模块。</p><button class="btn fill" data-go="preset">打开预设</button></div></div>
+  <div class="body settings-sub" id="settings-prompt" style="display:none"><div class="cap">Global AI Roleplay Prompt</div><p class="note">Shared rules for all characters, sent alongside each contact’s persona prompt.</p><div class="card"><p class="note" style="margin:0 0 12px">全局提示词已经合并进第四页的「预设」App（线上预设里的模块）。原来写在这里的内容，现在是预设「水的预设」里的 The-World 模块。</p><button class="btn fill" data-go="preset">打开预设</button></div></div>
   <div class="body settings-sub" id="settings-memory" style="display:none">
-    <div class="mem-hero"><div class="mem-kicker">记忆系统</div><div class="mem-title">记忆中心</div><p class="mem-copy">选择对话中记忆的使用方式，并配置向量检索。记忆内容在每个聊天的「聊天设置」里单独管理。</p></div>
-    <div class="mem-section"><div class="mem-section-title">记忆模式</div><p class="note" style="margin-top:3px">选择全局默认模式。另一种模式下已有的内容不会被删除。</p>
-      <label class="mem-mode" for="memory-mode-traditional"><input type="radio" name="memory-mode" value="traditional" id="memory-mode-traditional"><span><strong>传统记忆 <span class="mem-tag">稳定 · 直接</span></strong><small>把固定记忆放进提示词；适合角色人设、关系背景和长期约定。</small></span></label>
-      <label class="mem-mode" for="memory-mode-vector"><input type="radio" name="memory-mode" value="vector" id="memory-mode-vector"><span><strong>向量记忆 <span class="mem-tag">语义搜索</span></strong><small>根据当前对话取回相关记忆；经历多的时候很有用。需要 Embedding 接口。</small></span></label>
+    <div class="mem-hero"><div class="mem-kicker">MEMORY SYSTEM</div><div class="mem-title">Memory Center</div><p class="mem-copy">Choose how memory is used in conversations, then configure vector search. Memory content is managed separately in each chat’s Chat Settings.</p></div>
+    <div class="mem-section"><div class="mem-section-title">Memory Mode</div><p class="note" style="margin-top:3px">Choose the global default. Existing content in the other mode will not be deleted.</p>
+      <label class="mem-mode" for="memory-mode-traditional"><input type="radio" name="memory-mode" value="traditional" id="memory-mode-traditional"><span><strong>Traditional Memory <span class="mem-tag">Stable · Direct</span></strong><small>Includes fixed memories in the prompt; ideal for character profiles, relationship context, and long-term agreements.</small></span></label>
+      <label class="mem-mode" for="memory-mode-vector"><input type="radio" name="memory-mode" value="vector" id="memory-mode-vector"><span><strong>向量记忆 <span class="mem-tag">Semantic Search</span></strong><small>Retrieves relevant memories based on the current conversation; useful for many experiences. Requires an Embedding API.</small></span></label>
     </div>
-    <div class="mem-section" id="vector-connection-card"><div class="mem-section-title">向量模型连接</div><p class="note" style="margin-top:3px">可以单独填写向量服务的地址和 Key。留空则使用「模型与 API」里的地址和 Key。</p>
+    <div class="mem-section" id="vector-connection-card"><div class="mem-section-title">Vector Model Connection</div><p class="note" style="margin-top:3px">You can set a separate vector service URL and key. Leave blank to use the URL and key from Models & API.</p>
       <div class="mem-field"><label for="c-embedding-base">Embedding 接口地址</label><input id="c-embedding-base" placeholder="留空则使用主 API，例如 https://api.openai.com/v1" autocomplete="url"></div>
-      <div class="mem-field"><label for="c-embedding-key">Embedding API Key</label><input id="c-embedding-key" type="password" placeholder="留空使用主 API Key" autocomplete="off"></div>
+      <div class="mem-field"><label for="c-embedding-key">Embedding API Key</label><input id="c-embedding-key" type="password" placeholder="Leave blank to use primary API key" autocomplete="off"></div>
       <div class="mem-field"><label for="c-embedding-model">Embedding 模型</label><input id="c-embedding-model" placeholder="拉取后选择，或手动填写Model ID" autocomplete="off"></div>
-      <div class="mem-actions"><button class="btn" id="pull-embedding-models" type="button">拉取模型列表</button><button class="btn" id="use-main-embedding-api" type="button">使用主 API</button></div>
-      <div class="mem-field"><label for="c-embedding-model-select">可选模型</label><select id="c-embedding-model-select"><option value="">先拉取模型</option></select></div>
-      <p class="mem-status" id="embedding-models-result">填写向量接口地址和 Key 后点击「拉取模型列表」。模型列表能被获取，不代表每个模型都支持 Embedding；最终以实际接口响应为准。</p>
+      <div class="mem-actions"><button class="btn" id="pull-embedding-models" type="button">Fetch Models列表</button><button class="btn" id="use-main-embedding-api" type="button">使用主 API</button></div>
+      <div class="mem-field"><label for="c-embedding-model-select">可选模型</label><select id="c-embedding-model-select"><option value="">Fetch models first</option></select></div>
+      <p class="mem-status" id="embedding-models-result">填写向量接口地址和 Key 后点击「Fetch Models列表」。模型列表能被获取，不代表每个模型都支持 Embedding；最终以实际接口响应为准。</p>
     </div>
     <div class="mem-section" id="vector-retrieval-card"><div class="mem-section-title">检索范围</div><p class="note" style="margin-top:3px">每次回复最多取回多少条相关记忆，以及相似度达到多少才会被取回。</p>
       <div class="mem-grid">
@@ -3224,23 +3212,23 @@ setTimeout(function(){finish(false)},7600);
       </div>
       <p class="mem-status">阈值越高越严格，不相关的记忆不会被带入；太高则可能一条都取不到。text-embedding-3-small 下相关内容多在 0.3–0.5，建议 0.35–0.45。</p>
     </div>
-    <button class="btn fill mem-primary" id="save-memory-settings">保存记忆设置</button>
+    <button class="btn fill mem-primary" id="save-memory-settings">保存记忆Settings</button>
   </div>
   <div class="body settings-sub" id="settings-profile" style="display:none">
-    <div class="cap">我的资料</div><div class="card">
+    <div class="cap">My Profile</div><div class="card">
       <div class="profile-avatar-row"><button class="av" id="m-av-edit"></button><span class="note">点击头像更换</span></div>
-      <label>名字</label><input id="m-name" placeholder="我的名字">
-      <label>用户名（@）</label><input id="m-handle">
-      <label>简介（显示在你的资料页，并分享给角色）</label><textarea id="m-bio" rows="3"></textarea>
+      <label>名字</label><input id="m-name" placeholder="My Name">
+      <label>Username (@)</label><input id="m-handle">
+      <label>Bio (shown on your profile and shared with characters)</label><textarea id="m-bio" rows="3"></textarea>
     </div>
   </div>
   <div class="body settings-sub" id="settings-imageapi" style="display:none">
-    <div class="cap">生图 API</div><div class="card">
-      <label class="chk"><input type="checkbox" id="c-image-enabled">允许角色发送 AI 生成的图片</label>
-      <p class="note">关闭时角色只能发文字。你仍可在聊天里上传图片。生图设置与聊天模型 API 分开保存。</p>
-      <label>生图服务商</label><select id="c-image-provider" style="width:100%;padding:13px;border:1px solid var(--line);border-radius:12px;background:var(--fld);color:var(--text)"><option value="gpt">GPT / OpenAI-compatible API</option><option value="novelai">NovelAI</option></select>
+    <div class="cap">Image Generation API</div><div class="card">
+      <label class="chk"><input type="checkbox" id="c-image-enabled">Allow characters to send AI-generated images</label>
+      <p class="note">When disabled, characters can only send text. You can still upload images in chat. Image settings are saved separately from the chat model API.</p>
+      <label>Image Provider</label><select id="c-image-provider" style="width:100%;padding:13px;border:1px solid var(--line);border-radius:12px;background:var(--fld);color:var(--text)"><option value="gpt">GPT / OpenAI-compatible API</option><option value="novelai">NovelAI</option></select>
       <div id="image-gpt-fields">
-        <label>GPT 图片代理 / API 地址</label><input id="c-image-base" placeholder="https://api.openai.com/v1"><label>GPT 图片 API Key</label><input id="c-image-key" type="password" placeholder="填写独立的生图 Key"><label>GPT 生图模型 ID</label><input id="c-image-model" placeholder="gpt-image-1">
+        <label>GPT Image Proxy / API URL</label><input id="c-image-base" placeholder="https://api.openai.com/v1"><label>GPT Image API Key</label><input id="c-image-key" type="password" placeholder="填写独立的生图 Key"><label>GPT 生图Model ID</label><input id="c-image-model" placeholder="gpt-image-1">
         <label>正向提示词前缀</label><textarea id="c-gpt-positive" rows="3" placeholder="例如：高质量插画，细节丰富，电影级光影……"></textarea><label>反向提示词 / 不希望出现的内容</label><textarea id="c-gpt-negative" rows="3" placeholder="例如：模糊、低清晰度、文字、水印、畸形手指……"></textarea><label>补充细节提示词</label><textarea id="c-gpt-detail" rows="3" placeholder="可填写画风、构图、镜头、光线等固定要求"></textarea>
         <label>图片尺寸</label><select id="c-gpt-size" style="width:100%;padding:13px;border:1px solid var(--line);border-radius:12px;background:var(--fld);color:var(--text)"><option value="1024x1024">1024 × 1024（正方形）</option><option value="1024x1536">1024 × 1536（竖图）</option><option value="1536x1024">1536 × 1024（横图）</option><option value="auto">自动</option></select>
         <label>质量</label><select id="c-gpt-quality" style="width:100%;padding:13px;border:1px solid var(--line);border-radius:12px;background:var(--fld);color:var(--text)"><option value="auto">自动</option><option value="low">低</option><option value="medium">中</option><option value="high">高</option></select><label>风格（服务商支持时生效）</label><select id="c-gpt-style" style="width:100%;padding:13px;border:1px solid var(--line);border-radius:12px;background:var(--fld);color:var(--text)"><option value="">默认</option><option value="vivid">Vivid / 鲜明</option><option value="natural">Natural / 自然</option></select><label>每次生成张数</label><input id="c-gpt-n" type="number" min="1" max="4" value="1"><p class="note">标准 GPT Images API 没有通用的 negative_prompt 参数；这里会把反向提示词合并进请求文本。不同中转站支持的尺寸、质量和风格参数可能不同。</p>
@@ -3255,17 +3243,13 @@ setTimeout(function(){finish(false)},7600);
       <label style="margin-top:14px">生图 API Presets</label><div id="pz-img"></div>
       <button class="btn" id="test-imageapi" type="button">测试生图配置</button>
       <div id="test-imageapi-out" class="note" style="min-height:0;word-break:break-all"></div>
-      <button class="btn fill" id="save-imageapi">保存生图设置</button>
+      <button class="btn fill" id="save-imageapi">保存生图Settings</button>
     </div>
   </div>
   <div class="body settings-sub" id="settings-data" style="display:none">
-    <div class="cap">数据与备份</div><div class="card">
+    <div class="cap">Data & Backup</div><div class="card">
       <button class="btn" id="exp" style="margin-top:0">导出 JSON 备份</button><button class="btn" id="expzip">导出 ZIP 备份</button><button class="btn" id="imp">导入 JSON / ZIP 备份</button>
       <p class="note">备份文件包含 API Key，请妥善保管。</p>
-    </div>
-    <div class="card" style="margin-top:14px">
-      <button class="btn fill" id="imp-legacy" type="button" style="width:100%">导入旧版全量备份（自动识别并绑定联系人）</button>
-      <p class="note" style="margin-top:8px">选择旧小手机的全量备份 ZIP（含 <code>stores/</code>、<code>blobs/</code>、<code>metadata.json</code> 的那种）。导入后会自动转换成当前格式、<b>自动把所有联系人绑定到当前账号</b>，并<b>自动带入备份里的 API 配置（地址 / Key / 模型）</b>。现有数据会被覆盖，建议先点上面的「导出 ZIP 备份」留底。</p>
     </div>
   </div>
 </section>
@@ -3299,7 +3283,7 @@ se:'<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',mn:'<path d="M4
 const ic=(k,f)=>`<svg viewBox="0 0 24 24" fill="${f?'currentColor':'none'}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${I[k]}</svg>`;
 const BADGE='<svg class="bd" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" style="fill:var(--ink)"/><path d="M7.5 12.5l3 3 6-6.5" fill="none" style="stroke:var(--bg)" stroke-width="2.2"/></svg>';
 
-const DEF=()=>({cfg:{base:'https://api.openai.com/v1',key:'',model:'gpt-4o-mini',secondaryBase:'',secondaryKey:'',secondaryModel:'',temp:.8,maxTokens:0,hist:30,stream:true,memoryMode:'traditional',embeddingBase:'',embeddingKey:'',embeddingModel:'text-embedding-3-small',memoryTopK:12,memoryMinScore:0.4,imageEnabled:false,imageProvider:'gpt',imageBase:'https://api.openai.com/v1',imageKey:'',imageModel:'gpt-image-1',gptPositive:'',gptNegative:'',gptDetail:'',gptSize:'1024x1024',gptQuality:'auto',gptStyle:'',gptN:1,naiBase:'https://image.novelai.net',naiKey:'',naiModel:'nai-diffusion-4-full',naiPositive:'',naiNegative:'',naiDetail:'',naiWidth:832,naiHeight:1216,naiScale:5,naiSteps:28,naiSampler:'k_euler_ancestral',naiCfgRescale:0,naiSeed:'',naiSm:false,naiSmDyn:false,voiceEnabled:false,voiceBase:'https://api.minimax.io/v1',voiceKey:'',voiceGroupId:'',voiceModel:'speech-02-turbo',voiceId:'female-shaonv',voiceSpeed:1,voiceVol:1,voicePitch:0},
+const DEF=()=>({cfg:{base:'https://api.openai.com/v1',key:'',model:'gpt-4o-mini',secondaryBase:'',secondaryKey:'',secondaryModel:'',temp:.8,hist:30,stream:true,memoryMode:'traditional',embeddingBase:'',embeddingKey:'',embeddingModel:'text-embedding-3-small',memoryTopK:12,memoryMinScore:0.4,imageEnabled:false,imageProvider:'gpt',imageBase:'https://api.openai.com/v1',imageKey:'',imageModel:'gpt-image-1',gptPositive:'',gptNegative:'',gptDetail:'',gptSize:'1024x1024',gptQuality:'auto',gptStyle:'',gptN:1,naiBase:'https://image.novelai.net',naiKey:'',naiModel:'nai-diffusion-4-full',naiPositive:'',naiNegative:'',naiDetail:'',naiWidth:832,naiHeight:1216,naiScale:5,naiSteps:28,naiSampler:'k_euler_ancestral',naiCfgRescale:0,naiSeed:'',naiSm:false,naiSmDyn:false,voiceEnabled:false,voiceBase:'https://api.minimax.io/v1',voiceKey:'',voiceGroupId:'',voiceModel:'speech-02-turbo',voiceId:'female-shaonv',voiceSpeed:1,voiceVol:1,voicePitch:0},
   me:{name:'我',handle:'me',bio:'',avatar:''},
   personas:[{id:'p1',name:'默认',handle:'',bio:'',prompt:'你是一个温柔、简洁的聊天伙伴，用自然的口语回复。',greet:'',avatar:''}],
   worlds:[],apiPresets:[],chats:{},posts:[],memo:'',memoImage:'',memoImageTitle:'备忘录图片',desktop:{wallpaper:'',icons:{},widgets:[],order:{}},last:'',theme:'light',stickers:[],cc:{},themes:[],globalPrompt:'',userProfiles:[],activeUserProfile:'',diaries:[],postDecorations:[],
@@ -3342,23 +3326,6 @@ function ensureBuiltinWb(force){
   const DROP_WB=['bi-eq','bi-emo','bi-obv','bi-chk'];
   S.worlds=S.worlds.filter(w=>!DROP_WB.includes(w.id))}
 ensureBuiltinWb();
-/* 把历史里残留的 <语音> 标签 / (breath) 语气标记一次性转成语音气泡 */
-(function(){
-  let n=0;
-  try{
-    Object.keys(S.chatsByUser||{}).forEach(u=>{const ch=S.chatsByUser[u];if(!ch)return;for(const cid in ch){const h=ch[cid];if(!Array.isArray(h))continue;
-      for(let i=h.length-1;i>=0;i--){const m=h[i];if(!m||m.narr||m.audio||typeof m.content!=='string')continue;
-        let segs=null;
-        if(/<语音[\s>]/i.test(m.content))segs=splitVoiceReply(m.content);
-        else if(hasVoiceCue(m.content))segs=[{type:'voice',content:cleanVoiceText(m.content)||m.content}];
-        if(!segs)continue;
-        const rep=segs.map(s=>{const o=Object.assign({},m);o.content=s.content;if(s.type==='voice')o.audio='transcript-only';else delete o.audio;return o});
-        h.splice(i,1,...rep);n++;
-      }
-    }});
-  }catch(_){}
-  if(n)save();
-})();
 save();
 const P=id=>S.personas.find(x=>x.id===id);
 const postsOf=id=>S.posts.filter(o=>o.pid===id&&(id!=='me'||o.uid===S.activeUserProfile));
@@ -3706,11 +3673,9 @@ function rsnSplit(c,r){c=String(c||'');r=String(r||'');
   return{c:c.replace(/^\s+/,''),r:r.trim()}}
 function takeRsn(){const r=String(window.__rsn||'').trim();window.__rsn='';return r}
 async function ask(msgs,onD,opt,configOverride,signal){
-  const c=configOverride||S.cfg,o=Object.assign({},opt||{});
-  if(o.max_tokens==null){const g=+((c&&c.maxTokens)||0);if(g>0)o.max_tokens=g}
-  const r=await fetch((c.base||'').replace(/\/+$/,'')+'/chat/completions',{method:'POST',signal,
+  const c=configOverride||S.cfg,r=await fetch((c.base||'').replace(/\/+$/,'')+'/chat/completions',{method:'POST',signal,
     headers:{'Content-Type':'application/json','Authorization':'Bearer '+c.key},
-    body:JSON.stringify(Object.assign({model:c.model,temperature:+c.temp,stream:!!onD,messages:msgs},o))});
+    body:JSON.stringify(Object.assign({model:c.model,temperature:+c.temp,stream:!!onD,messages:msgs},opt))});
   if(!r.ok){let m;try{m=(await r.json()).error.message}catch(e){}throw new Error(m||'HTTP '+r.status)}
   if(!onD){const j=await r.json(),mg=j.choices[0].message,sp=rsnSplit(mg.content,mg.reasoning_content||mg.reasoning||mg.thinking||mg.reasoning_text);window.__rsn=sp.r;return sp.c.trim()}
   const rd=r.body.getReader(),dec=new TextDecoder();let buf='',all='',rs0='';window.__rsn='';
@@ -3723,7 +3688,7 @@ async function ask(msgs,onD,opt,configOverride,signal){
 const NOTE_KEEP=8,NOTE_CHARS=600,NOTE_TOTAL=4800;
 function dailyRecall(cc){const seen=new Set(),pool=[...(cc.memoryEntries||[]).slice(0,-NOTE_KEEP),...(cc.vectorMemories||[])].filter(m=>{const t=String(m&&m.text||'').trim();if(!t||seen.has(t))return false;seen.add(t);return true});if(!pool.length)return'';const day=Math.floor((Date.now()-new Date().getTimezoneOffset()*60000)/864e5),m=pool[day%pool.length],dt=m.createdAt?new Date(m.createdAt).toLocaleDateString('zh-CN'):'';return'【今天忽然想起的旧事】（这是旧事，日期按原文算，别当成刚发生的；不必硬提）\n'+(dt?'记于 '+dt+'：':'')+String(m.text).trim().slice(0,300)}
 const chatPre=id=>{const x=S.apiPresets.find(y=>y.id===(CC(id)||{}).apiPreset);return x||null};
-const chatCfg=id=>{const x=chatPre(id);return x?Object.assign({},S.cfg,{base:x.base,key:x.key,model:x.model,temp:S.cfg.temp!=null?S.cfg.temp:(x.temp!=null?x.temp:S.cfg.temp),maxTokens:S.cfg.maxTokens}):undefined};
+const chatCfg=id=>{const x=chatPre(id);return x?Object.assign({},S.cfg,{base:x.base,key:x.key,model:x.model,temp:x.temp!=null?x.temp:S.cfg.temp}):undefined};
 function showLastPrompt(){
   const lp=window.__lastPrompt;if(!lp)return toast('先让 TA 回复一次，再来查看');
   const txt=m=>typeof m.content==='string'?m.content:(Array.isArray(m.content)?m.content.map(x=>x.text||'[图片]').join('\n'):String(m.content||''));
@@ -3918,12 +3883,12 @@ function rpsWpSet(kind,pid,w){if(kind==='lock'){if(w)S.rolePhoneLockWp=w;else de
 function rpsWpFile(kind,pid){const i=document.createElement('input');i.type='file';i.accept='image/*';i.onchange=()=>{const f=i.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,900/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);let l=0;try{const t=document.createElement('canvas');t.width=t.height=8;const g=t.getContext('2d');g.drawImage(im,0,0,8,8);const d=g.getImageData(0,0,8,8).data;let s=0;for(let q=0;q<d.length;q+=4)s+=.299*d[q]+.587*d[q+1]+.114*d[q+2];l=s/64/255>.68?1:0}catch(e){}rpsWpSet(kind,pid,{t:'img',v:c.toDataURL('image/jpeg',.82),l})};im.onerror=()=>toast('图片读取失败');im.src=r.result};r.readAsDataURL(f)};i.click()}
 function rpsWpSheet(kind,pid){iosSheet({title:kind==='lock'?'锁屏壁纸':'主屏幕壁纸',items:[{label:'从相册选择…',run:()=>rpsWpFile(kind,pid)}].concat(RPS_WP.map(w=>({label:w.n,run:()=>rpsWpSet(kind,pid,{c:w.c,l:w.l?1:0})})),[{label:'恢复默认',run:()=>rpsWpSet(kind,pid,null)}])})}
 const RPS_IC={
- message:{l:'信息',g:'linear-gradient(#6ee26e,#1fb83a)',h:'<svg viewBox="0 0 24 24"><path fill="#fff" d="M12 3.2C6.6 3.2 2.4 6.7 2.4 11.1c0 2.4 1.3 4.5 3.3 5.9-.2 1.5-.9 2.8-1.9 3.7 2.3-.1 4.1-1 5.4-2.1.9.3 1.8.4 2.8.4 5.4 0 9.6-3.5 9.6-7.9S17.4 3.2 12 3.2z"/></svg>'},
- phone:{l:'电话',g:'linear-gradient(#6ee26e,#1fb83a)',h:'<svg viewBox="0 0 24 24"><path fill="#fff" d="M7 3H4.8A1.8 1.8 0 0 0 3 4.8C3 13.7 10.3 21 19.2 21a1.8 1.8 0 0 0 1.8-1.8V17l-5-2-1.7 2.1a14.5 14.5 0 0 1-5.6-5.6L10.8 10 9 5 7 3Z"/></svg>'},
- notes:{l:'备忘录',g:'#fff',h:'<svg class="full" viewBox="0 0 60 60"><defs><linearGradient id="rpsn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe071"/><stop offset="1" stop-color="#f7c331"/></linearGradient></defs><rect width="60" height="15" fill="url(#rpsn)"/><path d="M0 15.5h60M0 26.5h60M0 37.5h60M0 48.5h60" stroke="#e0e0e5" stroke-width="1"/></svg>'},
- monologue:{l:'健康',g:'#fff',h:'<svg class="full" viewBox="0 0 60 60"><defs><linearGradient id="rpsh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff5a7a"/><stop offset="1" stop-color="#ff2d55"/></linearGradient></defs><path fill="url(#rpsh)" transform="translate(31 9) scale(.86)" d="M12 21s-8.5-5.4-8.5-11.5A4.7 4.7 0 0 1 12 6.8a4.7 4.7 0 0 1 8.5 2.7C20.5 15.6 12 21 12 21z"/></svg>'},
- twitter:{l:'推特',g:'#4a97e6',h:'<svg viewBox="0 0 24 24" style="width:64%;height:64%"><path fill="#fff" d="M23.953 4.57a10 10 0 01-2.825.775 4.958 4.958 0 002.163-2.723c-.951.555-2.005.959-3.127 1.184a4.92 4.92 0 00-8.384 4.482C7.69 8.095 4.067 6.13 1.64 3.162a4.822 4.822 0 00-.666 2.475c0 1.71.87 3.213 2.188 4.096a4.904 4.904 0 01-2.228-.616v.06a4.923 4.923 0 003.946 4.827 4.996 4.996 0 01-2.212.085 4.936 4.936 0 004.604 3.417 9.867 9.867 0 01-6.102 2.105c-.39 0-.779-.023-1.17-.067a13.995 13.995 0 007.557 2.209c9.053 0 13.998-7.496 13.998-13.985 0-.21 0-.42-.015-.63A9.935 9.935 0 0024 4.59z"/></svg>'},
- music:{l:'音乐',g:'#fff',h:'<svg viewBox="0 0 24 24"><defs><linearGradient id="rpsm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff4d6a"/><stop offset=".55" stop-color="#ff5e8a"/><stop offset="1" stop-color="#6a7cf0"/></linearGradient></defs><g stroke="url(#rpsm)" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M9 17V6.2l10.5-2V15"/><path d="M9 9.2l10.5-2"/></g><ellipse cx="6.8" cy="17.3" rx="2.9" ry="2.3" fill="url(#rpsm)"/><ellipse cx="17.3" cy="15.3" rx="2.9" ry="2.3" fill="url(#rpsm)"/></svg>'}
+ message:{l:'Messages',g:'linear-gradient(#6ee26e,#1fb83a)',h:'<svg viewBox="0 0 24 24"><path fill="#fff" d="M12 3.2C6.6 3.2 2.4 6.7 2.4 11.1c0 2.4 1.3 4.5 3.3 5.9-.2 1.5-.9 2.8-1.9 3.7 2.3-.1 4.1-1 5.4-2.1.9.3 1.8.4 2.8.4 5.4 0 9.6-3.5 9.6-7.9S17.4 3.2 12 3.2z"/></svg>'},
+ phone:{l:'Phone',g:'linear-gradient(#6ee26e,#1fb83a)',h:'<svg viewBox="0 0 24 24"><path fill="#fff" d="M7 3H4.8A1.8 1.8 0 0 0 3 4.8C3 13.7 10.3 21 19.2 21a1.8 1.8 0 0 0 1.8-1.8V17l-5-2-1.7 2.1a14.5 14.5 0 0 1-5.6-5.6L10.8 10 9 5 7 3Z"/></svg>'},
+ notes:{l:'Notes',g:'#fff',h:'<svg class="full" viewBox="0 0 60 60"><defs><linearGradient id="rpsn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe071"/><stop offset="1" stop-color="#f7c331"/></linearGradient></defs><rect width="60" height="15" fill="url(#rpsn)"/><path d="M0 15.5h60M0 26.5h60M0 37.5h60M0 48.5h60" stroke="#e0e0e5" stroke-width="1"/></svg>'},
+ monologue:{l:'Health',g:'#fff',h:'<svg class="full" viewBox="0 0 60 60"><defs><linearGradient id="rpsh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff5a7a"/><stop offset="1" stop-color="#ff2d55"/></linearGradient></defs><path fill="url(#rpsh)" transform="translate(31 9) scale(.86)" d="M12 21s-8.5-5.4-8.5-11.5A4.7 4.7 0 0 1 12 6.8a4.7 4.7 0 0 1 8.5 2.7C20.5 15.6 12 21 12 21z"/></svg>'},
+ twitter:{l:'Twitter',g:'#4a97e6',h:'<svg viewBox="0 0 24 24" style="width:64%;height:64%"><path fill="#fff" d="M23.953 4.57a10 10 0 01-2.825.775 4.958 4.958 0 002.163-2.723c-.951.555-2.005.959-3.127 1.184a4.92 4.92 0 00-8.384 4.482C7.69 8.095 4.067 6.13 1.64 3.162a4.822 4.822 0 00-.666 2.475c0 1.71.87 3.213 2.188 4.096a4.904 4.904 0 01-2.228-.616v.06a4.923 4.923 0 003.946 4.827 4.996 4.996 0 01-2.212.085 4.936 4.936 0 004.604 3.417 9.867 9.867 0 01-6.102 2.105c-.39 0-.779-.023-1.17-.067a13.995 13.995 0 007.557 2.209c9.053 0 13.998-7.496 13.998-13.985 0-.21 0-.42-.015-.63A9.935 9.935 0 0024 4.59z"/></svg>'},
+ music:{l:'Music',g:'#fff',h:'<svg viewBox="0 0 24 24"><defs><linearGradient id="rpsm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff4d6a"/><stop offset=".55" stop-color="#ff5e8a"/><stop offset="1" stop-color="#6a7cf0"/></linearGradient></defs><g stroke="url(#rpsm)" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M9 17V6.2l10.5-2V15"/><path d="M9 9.2l10.5-2"/></g><ellipse cx="6.8" cy="17.3" rx="2.9" ry="2.3" fill="url(#rpsm)"/><ellipse cx="17.3" cy="15.3" rx="2.9" ry="2.3" fill="url(#rpsm)"/></svg>'}
 };
 const RPS_GEAR='<svg viewBox="0 0 24 24" fill="none" stroke="#3f4148" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/><circle cx="12" cy="12" r="3"/></svg>';
 const RPS_USER='<svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="4.2" fill="#6f7686"/><path d="M3.8 21c0-4.6 3.7-7.4 8.2-7.4s8.2 2.8 8.2 7.4z" fill="#6f7686"/></svg>';
@@ -3958,17 +3923,17 @@ function rpsLockBind(ps){
 }
 function rpsApp(id,store){const a=ROLE_PHONE_APPS.find(x=>x.id===id),d=RPS_IC[id];if(!a||!d)return'';return`<button class="rps-app" data-rp-app="${id}"><span class="rps-ic" style="--g:${d.g}">${d.h}</span>${store.apps[id]?'':'<span class="rps-bd">!</span>'}<b>${d.l}</b></button>`}
 function rpsHome(p,store){
- const n=rpsNow(),w=rpsWp('home',p.id),wd=['星期日','星期一','星期二','星期三','星期四','星期五','星期六'][n.d.getDay()];
+ const n=rpsNow(),w=rpsWp('home',p.id),wd=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][n.d.getDay()];
  const nums=Array.from({length:12},(_,i)=>{const a=(i+1)*30*Math.PI/180;return`<text x="${(50+32*Math.sin(a)).toFixed(1)}" y="${(50-32*Math.cos(a)+3).toFixed(1)}" text-anchor="middle" font-size="9" font-weight="500" fill="#111" font-family="Helvetica,Arial,sans-serif">${i+1}</text>`}).join('');
  const wi=(rolePhoneStore(p.id).wgImgs||[]);
- const wg=`<div class="rps-wg"><div class="rps-wt">两个灵魂的相遇，从不是偶然。</div><div class="rps-ws">你早已成为我心脏的一部分。</div><div class="rps-wi">${[0,1,2].map(k=>`<i data-rps-img="${k}"${wi[k]?` style="background-image:url(${wi[k]})"`:''}></i>`).join('')}</div></div>`;
+ const wg=`<div class="rps-wg"><div class="rps-wt">Dos almas no se encuentran por casualidad.</div><div class="rps-ws">Ya formas parte del corazón mío.</div><div class="rps-wi">${[0,1,2].map(k=>`<i data-rps-img="${k}"${wi[k]?` style="background-image:url(${wi[k]})"`:''}></i>`).join('')}</div></div>`;
  return`<div class="rps${w.l?' lt':''}" style="${rpsWpStyle(w)}"><div class="rps-sb"><div class="rps-sbi"><div class="rps-sbl"><span>无服务</span>${RPS_WIFI}</div><span class="rps-t" id="rps-t">${n.t}</span><div class="rps-sbr">${RPS_BAT(.88)}</div></div></div>
 <div class="rps-in"><div class="rps-grid">
-<div class="rps-app"><span class="rps-ic cal" style="--g:#fff"><span class="rps-cw">${wd}</span><span class="rps-cd">${n.d.getDate()}</span></span><b>日历</b></div>
-<div class="rps-app"><span class="rps-ic" style="--g:#000"><svg class="full" viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="#fff"/>${nums}<line id="rps-h" x1="50" y1="50" x2="50" y2="29" stroke="#111" stroke-width="3.6" stroke-linecap="round" transform="rotate(${n.h} 50 50)"/><line id="rps-m" x1="50" y1="50" x2="50" y2="17" stroke="#111" stroke-width="2.6" stroke-linecap="round" transform="rotate(${n.m} 50 50)"/><circle cx="50" cy="50" r="2.8" fill="#ff3b30"/></svg></span><b>时钟</b></div>
+<div class="rps-app"><span class="rps-ic cal" style="--g:#fff"><span class="rps-cw">${wd}</span><span class="rps-cd">${n.d.getDate()}</span></span><b>Calendar</b></div>
+<div class="rps-app"><span class="rps-ic" style="--g:#000"><svg class="full" viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="#fff"/>${nums}<line id="rps-h" x1="50" y1="50" x2="50" y2="29" stroke="#111" stroke-width="3.6" stroke-linecap="round" transform="rotate(${n.h} 50 50)"/><line id="rps-m" x1="50" y1="50" x2="50" y2="17" stroke="#111" stroke-width="2.6" stroke-linecap="round" transform="rotate(${n.m} 50 50)"/><circle cx="50" cy="50" r="2.8" fill="#ff3b30"/></svg></span><b>Clock</b></div>
 ${rpsApp('notes',store)}${rpsApp('monologue',store)}
-<button class="rps-app" data-rps-settings><span class="rps-ic" style="--g:linear-gradient(#c9cbd1,#8e9098)">${RPS_GEAR}</span><b>设置</b></button>
-<button class="rps-app" data-rps-contacts><span class="rps-ic" style="--g:linear-gradient(#f0f1f5,#cfd2da)">${RPS_USER}</span><b>通讯录</b></button>
+<button class="rps-app" data-rps-settings><span class="rps-ic" style="--g:linear-gradient(#c9cbd1,#8e9098)">${RPS_GEAR}</span><b>Settings</b></button>
+<button class="rps-app" data-rps-contacts><span class="rps-ic" style="--g:linear-gradient(#f0f1f5,#cfd2da)">${RPS_USER}</span><b>Contacts</b></button>
 ${rpsApp('shop',store)}
 ${rpsApp('safari',store)}
 </div>${wg}<div class="rps-dots"><i class="on"></i><i></i></div></div>
@@ -3982,9 +3947,6 @@ function rpsHomeBind(p){
 if(!window.__rpsTick)window.__rpsTick=setInterval(()=>{const n=rpsNow();['rps-t','rpl-t'].forEach(i=>{const e=document.getElementById(i);if(e)e.textContent=n.t});const h=document.getElementById('rps-h'),m=document.getElementById('rps-m');if(h)h.setAttribute('transform','rotate('+n.h+' 50 50)');if(m)m.setAttribute('transform','rotate('+n.m+' 50 50)')},10000);
 function rolePhoneRender(){
  const root=$('#rp-body');if(!root)return;{const v=$('#v-rolephones');if(v)v.classList.toggle('rpk',!rolePhoneActiveApp||!['message','monologue','notes','phone','music','twitter','shop','safari'].includes(rolePhoneActiveApp))}
- {const v=$('#v-rolephones');let eb=v&&v.querySelector('#rp-float-back');
-  if(v&&!eb){eb=document.createElement('button');eb.id='rp-float-back';eb.type='button';eb.setAttribute('aria-label','退出查手机');eb.innerHTML='‹';eb.onclick=()=>{rolePhoneActiveApp='';rolePhonePersonaId='';if(typeof back==='function')back()};v.appendChild(eb)}
-  if(eb)eb.style.display='flex';}
  if(!rolePhonePersonaId){$('#rp-title').textContent='iPhone';$('#rp-actions').innerHTML='';const ps=S.personas.filter(p=>!p.blocked&&p.boundUser===S.activeUserProfile);root.innerHTML=rpsLock(ps);rpsLockBind(ps);
    return;
  }
@@ -4246,7 +4208,7 @@ async function rpHlGen(id,quiet){
 }
 /* ===== Shopping app ===== */
 const RPS_SHOP='<svg class="full" viewBox="0 0 100 100"><defs><linearGradient id="rpssh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3f8fe3"/><stop offset="1" stop-color="#9ccff6"/></linearGradient></defs><rect x="22" y="14" width="40" height="40" fill="#d9d9dc"/><text x="42" y="25" text-anchor="middle" font-size="9" font-weight="700" font-family="serif" fill="#222">News</text><path d="M26 30h32M26 35h32M26 40h32" stroke="#bdbdc2" stroke-width="1.4"/><rect x="8" y="36" width="30" height="46" fill="#f6c232"/><text x="12" y="46" font-size="7.5" font-weight="700" font-family="sans-serif" fill="#3a3a3a">ART</text><circle cx="23" cy="57" r="6" fill="#3aa0ee"/><rect x="12" y="66" width="11" height="11" fill="#ee4438"/><path d="M26 78l6-9 6 9z" fill="#fff" opacity=".85"/><rect x="32" y="27" width="31" height="55" fill="url(#rpssh)"/><text x="47.5" y="36" text-anchor="middle" font-size="7" font-weight="700" font-family="serif" fill="#1c2f86">TRAVEL</text><path d="M47.5 48c1.3 0 2.2 1 2.2 3v7l9 5v3l-9-3v6l3 2.5v2.5l-5.2-1.5-5.2 1.5v-2.5l3-2.5v-6l-9 3v-3l9-5v-7c0-2 .9-3 2.2-3z" fill="#fff"/><rect x="58" y="36" width="34" height="46" fill="#5cc043"/><text x="75" y="45" text-anchor="middle" font-size="6.6" font-weight="700" font-family="serif" fill="#fff">SPORTS</text><circle cx="75" cy="58" r="7.5" fill="#e6ee45"/><path d="M69.5 52.8c3 3 3 9.4 0 12.4M80.5 52.8c-3 3-3 9.4 0 12.4" fill="none" stroke="#fff" stroke-width="1.2"/><path d="M60 82l5-12h20l5 12M62.5 76h25M75 70v12" fill="none" stroke="#fff" stroke-width="1.2"/></svg>';
-RPS_IC.shop={l:'购物',g:'#fff',h:RPS_SHOP};
+RPS_IC.shop={l:'Shopping',g:'#fff',h:RPS_SHOP};
 ROLE_PHONE_APPS.push({id:'shop',name:'Shopping',icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8h14l1 12H4z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/></svg>',desc:'最近购买与购物车'});
 const SH_LANG_RULE='语言规则：先判断角色的母语或日常语言。如果不是简体中文（英语、日语、韩语、法语等），商品标题 title、规格 spec、reason 都用该外语写，并加 titleTr（标题的简体中文翻译）、specTr（规格的简体中文翻译）和 tr（reason 的简体中文翻译）；如果是中文角色，不要写 titleTr、specTr 和 tr。店铺名 shop 写成像真实店铺的名字即可。';
 const HL_LANG_RULE='语言规则：先判断角色的母语或日常语言。如果不是简体中文（英语、日语、韩语、法语等），measures 里的 note、hr 和 bp 里的 reason 都用该外语写，并分别加 noteTr、reasonTr（简体中文翻译）；身体量测的 name（身高、体重等）保持中文；如果是中文角色，不要写 noteTr 和 reasonTr。';
@@ -4354,7 +4316,7 @@ async function rpShGen(id,quiet){
  finally{const e2=$('#rp-body .sh');if(e2)e2.classList.remove('busy')}
 }
 /* ===== Safari app ===== */
-RPS_IC.safari={l:'浏览器',g:'#fff',h:RPS_SAFARI};
+RPS_IC.safari={l:'Safari',g:'#fff',h:RPS_SAFARI};
 ROLE_PHONE_APPS.push({id:'safari',name:'Safari',icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg>',desc:'收藏、私密浏览与浏览记录'});
 let rolePhoneSfTab=2;const rolePhoneSfCol=new Set();
 const SF_LANG_RULE='语言规则：先判断角色的母语或日常语言。如果不是简体中文（英语、日语、韩语、法语等），每条的 title（页面标题或搜索词）和网址里的关键词都用该外语写，并加 titleTr（title 的简体中文翻译）；如果是中文角色，不要写 titleTr。';
@@ -6188,52 +6150,14 @@ function rProf(){
 }
 
 
-async function makeVoice(text,pid){
+async function makeVoice(text){
  const c=S.cfg||{};if(!c.voiceEnabled)return 'simulated-voice';if(!c.voiceKey)throw new Error('请先到设置 → 语音接入（MiniMax）填写 API Key');
- let pv=null;try{const _p=pid?P(pid):null;if(_p&&_p.voice&&_p.voice.voiceId)pv=_p.voice}catch(_){}
- const _model=(pv&&pv.model)||c.voiceModel||'speech-02-turbo',_vid=(pv&&pv.voiceId)||c.voiceId||'female-shaonv',_spd=(pv&&pv.speed)||c.voiceSpeed;
- const _b0=(c.voiceBase||'https://api.minimax.io/v1').replace(/\/+$/,''),_alt=/minimaxi\.com/i.test(_b0)?'https://api.minimax.io/v1':'https://api.minimaxi.com/v1',_bases=[_b0];if(_alt!==_b0)_bases.push(_alt);
- const body={model:_model,text:String(text).slice(0,10000),stream:false,voice_setting:{voice_id:_vid,speed:Number(_spd)||1,vol:c.voiceVol==null?1:Number(c.voiceVol),pitch:Number(c.voicePitch)||0},audio_setting:{sample_rate:32000,bitrate:128000,format:'mp3',channel:1}};
- let j=null,_lastErr=null;
- for(const _base of _bases){
-  const url=_base+'/t2a_v2'+(c.voiceGroupId?'?GroupId='+encodeURIComponent(c.voiceGroupId):'');let res;
-  try{res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+c.voiceKey},body:JSON.stringify(body)})}catch(e){_lastErr=new Error('网络错误：'+((e&&e.message)||e));continue}
-  if(!res.ok){_lastErr=new Error('HTTP '+res.status+'；请检查 API 地址、Key、Group ID 和 CORS');continue}
-  try{j=await res.json()}catch(e){_lastErr=new Error('接口返回的不是 JSON');continue}
-  if(j.base_resp&&j.base_resp.status_code&&j.base_resp.status_code!==0){_lastErr=new Error((j.base_resp.status_msg||('MiniMax 错误 '+j.base_resp.status_code))+'（'+_base+'）');j=null;continue}
-  _lastErr=null;break;
- }
- if(_lastErr)throw _lastErr;let hex=j&&j.data&&j.data.audio;if(!hex)throw new Error('接口没有返回 data.audio 音频数据');const bytes=new Uint8Array(hex.length/2);for(let i=0;i<bytes.length;i++)bytes[i]=parseInt(hex.substr(i*2,2),16);const blob=new Blob([bytes],{type:'audio/mpeg'});return await new Promise((resolve,reject)=>{const rd=new FileReader();rd.onload=()=>resolve(rd.result);rd.onerror=()=>reject(new Error('音频读取失败'));rd.readAsDataURL(blob)});
+ let base=(c.voiceBase||'https://api.minimax.io/v1').replace(/\/+$/,'');let url=base+'/t2a_v2';if(c.voiceGroupId)url+='?GroupId='+encodeURIComponent(c.voiceGroupId);
+ const body={model:c.voiceModel||'speech-02-turbo',text:String(text).slice(0,10000),stream:false,voice_setting:{voice_id:c.voiceId||'female-shaonv',speed:Number(c.voiceSpeed)||1,vol:c.voiceVol==null?1:Number(c.voiceVol),pitch:Number(c.voicePitch)||0},audio_setting:{sample_rate:32000,bitrate:128000,format:'mp3',channel:1}};
+ const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+c.voiceKey},body:JSON.stringify(body)});if(!res.ok)throw new Error('HTTP '+res.status+'；请检查 API 地址、Key、Group ID 和 CORS');const j=await res.json();if(j.base_resp&&j.base_resp.status_code&&j.base_resp.status_code!==0)throw new Error(j.base_resp.status_msg||('MiniMax 错误 '+j.base_resp.status_code));let hex=j.data&&j.data.audio;if(!hex)throw new Error('接口没有返回 data.audio 音频数据');const bytes=new Uint8Array(hex.length/2);for(let i=0;i<bytes.length;i++)bytes[i]=parseInt(hex.substr(i*2,2),16);const blob=new Blob([bytes],{type:'audio/mpeg'});return await new Promise((resolve,reject)=>{const rd=new FileReader();rd.onload=()=>resolve(rd.result);rd.onerror=()=>reject(new Error('音频读取失败'));rd.readAsDataURL(blob)});
 }
-function playVoice(src,transcript=''){try{if('speechSynthesis' in window)speechSynthesis.cancel()}catch(_e){}try{if(window.__voiceAudio){window.__voiceAudio.pause();window.__voiceAudio.currentTime=0;window.__voiceAudio=null}}catch(_e){}if(src==='simulated-voice'){if('speechSynthesis' in window){try{const u=new SpeechSynthesisUtterance(transcript||'这是一条模拟语音消息');u.lang='zh-CN';speechSynthesis.speak(u)}catch(e){toast('当前浏览器无法播放模拟语音')}}else toast('这是一条模拟语音消息：'+(transcript||''));return}try{const a=new Audio(src);window.__voiceAudio=a;a.onended=function(){if(window.__voiceAudio===a)window.__voiceAudio=null};a.play().catch(()=>{if(window.__voiceAudio===a)window.__voiceAudio=null;toast('浏览器未允许自动播放，请再点一次语音按钮')})}catch(e){toast('无法播放这条语音')}}
+function playVoice(src,transcript=''){if(src==='simulated-voice'){if('speechSynthesis' in window){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(transcript||'这是一条模拟语音消息');u.lang='zh-CN';speechSynthesis.speak(u)}catch(e){toast('当前浏览器无法播放模拟语音')}}else toast('这是一条模拟语音消息：'+(transcript||''));return}try{const a=new Audio(src);a.play().catch(()=>toast('浏览器未允许自动播放，请再点一次语音按钮'))}catch(e){toast('无法播放这条语音')}}
 /* chat */
-/* 解析 AI 回复里的 <语音 …>…</语音>：去掉 <#…#>、提示词括号，返回文字段和语音段 */
-function cleanVoiceText(v){
-  return String(v==null?'':v)
-    .replace(/<#[^#>]*#>/g,'')
-    .replace(/<\/?[^>]{0,40}>/g,'')
-    .replace(/^(?:\s*(?:\([a-zA-Z][^)]{0,40}\)|（[^）]{0,16}）|\[[^\]]{0,16}\]))+\s*/,'')
-    .replace(/[（(]\s*(?:breath|chuckle|laugh|sigh|whisper|pause|softly|giggle|cough|sniff|gasp|smile)[^)）]*[)）]/gi,'')
-    .replace(/[ \t]+/g,' ').replace(/\s*\n\s*/g,'\n').trim();
-}
-function splitVoiceReply(t){
-  t=String(t==null?'':t);
-  if(!/<语音[\s>]/i.test(t))return null;
-  const re=/<语音([^>]*)>([\s\S]*?)<\/语音\s*>/gi;
-  const segs=[];let last=0,m;
-  while((m=re.exec(t))){
-    const before=cleanVoiceText(t.slice(last,m.index));
-    if(before)segs.push({type:'text',content:before});
-    const v=cleanVoiceText(m[2]);
-    if(v)segs.push({type:'voice',content:v,emotion:(String(m[1]||'').match(/emotion\s*=\s*["']?([^"'\s>]*)/i)||[])[1]||''});
-    last=re.lastIndex;
-  }
-  const tail=cleanVoiceText(t.slice(last));
-  if(tail)segs.push({type:'text',content:tail});
-  return segs.length?segs:null;
-}
-/* 旧版用 (breath)(chuckle) 这类语气标记表示“这条是语音” */
-function hasVoiceCue(t){return /[（(]\s*(?:breath|chuckle|laugh|sigh|whisper|pause|softly|giggle|cough|sniff|gasp|smile|moan|smooch|kiss)[^)）]*[)）]/i.test(String(t||''))}
 let busy=0,THK=null;const chatTitleSync=()=>{const t=$('#ctitle');if(!t||!P(cur))return;t.textContent=busy?'对方正在输入...':((CC(cur).roleNote||'').trim()||P(cur).name)};
 const setBusy=v=>{busy=v;$('#send').disabled=v;if(!v)THK=null;chatTitleSync()};
 let pendingQuote=null;
@@ -6272,7 +6196,7 @@ function bub(m,i,first,last){
   r.innerHTML=`<div class="av" ${!me&&i>=0?'data-thought-i="'+i+'" title="查看角色内心想法"':''}>${av(u)}</div><div class="col">${first&&!me?`<div class="nm">${esc((CC(cur).roleNote||'').trim()||u.name)}</div>`:''}${quoteHTML(m,me)}<div class="bw"><div class="m"></div>${last&&m.t&&CC(cur).tsMode!=='wx'?`<span class="tm">${hm(m.t)}</span>`:''}</div></div>`;
   if(!me&&m.reasoning&&S.cfg.showRsn!==false){const w=document.createElement('div');w.className='rsn';w.innerHTML='<button type="button" class="rsn-h">思维链<i>›</i></button><div class="rsn-b">'+esc(m.reasoning)+'</div>';w.querySelector('.rsn-h').onclick=ev=>{ev.stopPropagation();w.classList.toggle('on')};const bw=r.querySelector('.bw');bw.parentNode.insertBefore(w,bw)}
   const el=r.querySelector('.m'),sk=m.stk&&S.stickers.find(x=>x.id===m.stk);
-  if(m.fcard){el.classList.add('fc-msg');el.innerHTML=fmCardHTML(m.fcard)}else if(m.xj){el.classList.add('fc-msg');el.innerHTML=xjCardHTML(m.xj)}else if(m.yt&&window.ytMsgHTML){el.classList.add('msc-msg');r.classList.add('msc-row');['background:none','padding:0','border:0','border-radius:0','box-shadow:none','outline:0','clip-path:none','filter:none','overflow:visible'].forEach(d=>{const[a,b]=d.split(':');el.style.setProperty(a,b,'important')});el.innerHTML=window.ytMsgHTML(m.yt);el.addEventListener('click',ev=>{if(multiSelectMode)return;ev.preventDefault();ev.stopPropagation();window.ytOpen(m.yt)})}else if(m.music){el.classList.add('msc-msg');r.classList.add('msc-row');['background:none','padding:0','border:0','border-radius:0','box-shadow:none','outline:0','clip-path:none','filter:none','overflow:visible'].forEach(d=>{const[a,b]=d.split(':');el.style.setProperty(a,b,'important')});el.innerHTML=musicMsgHTML(m.music);el.addEventListener('click',ev=>{if(multiSelectMode)return;ev.preventDefault();ev.stopPropagation();musicMsgOpen(m.music)})}else if(m.life){el.classList.add('lf-msg');['background:none','padding:0','border:0','border-radius:0','box-shadow:none','outline:0'].forEach(d=>{const[a,b]=d.split(':');el.style.setProperty(a,b,'important')});el.innerHTML=lifeCardHTML(m)}else if(m.kin){el.classList.add('kn-msg');['background:none','padding:0','border:0','border-radius:0','box-shadow:none','outline:0'].forEach(d=>{const[a,b]=d.split(':');el.style.setProperty(a,b,'important')});el.innerHTML=kinMsgHTML(m)}else if(m.transfer){el.classList.add('tf-msg');el.innerHTML=trfCardHTML(m)}else if(m.image){el.classList.add('image-msg');el.innerHTML=`${m.content?`<div>${esc(m.content)}</div>`:''}<img src="${m.image}" alt="聊天图片" style="display:block;max-width:min(240px,62vw);max-height:320px;object-fit:contain;border-radius:12px;margin-top:${m.content?'6px':'0'}">`}else if(sk){el.classList.add('stk');el.innerHTML=`<img src="${sk.src}" alt="">`}else if(m.audio){el.classList.add('voice-msg');el.innerHTML=`<button type="button" class="voice-play" data-play-audio="${i}" aria-label="展开或收起语音文字"><span class="voice-arrow" aria-hidden="true"></span><span class="voice-wave" aria-hidden="true">${'<i></i>'.repeat(9)}</span></button><span class="voice-transcript">${esc(m.content||'语音消息')}</span>`;el.addEventListener('click',ev=>{if(multiSelectMode)return;if(msgLongPressed){msgLongPressed=false;ev.preventDefault();ev.stopPropagation();return}ev.preventDefault();ev.stopPropagation();if(m.audio==='transcript-only'){if(el.dataset.synth)return;el.dataset.synth='1';const _cid=cur;makeVoice(m.content||'',_cid).then(a=>{delete el.dataset.synth;if(a&&a!=='simulated-voice'){m.audio=a;save();try{playVoice(a)}catch(_e){}}else{playVoice(a,m.content||'')}}).catch(err=>{delete el.dataset.synth;toast('语音合成失败：'+((err&&err.message)||err))})}else{try{playVoice(m.audio,m.content||'')}catch(_e){}}el.classList.toggle('show-text')})}else {const _lp=lkParts(m.content);if(_lp)lkRender(el,_lp);else el.textContent=m.content}if(CC(cur).trOn&&m.trOpen&&m.role==='assistant'&&!m.image&&!m.audio&&!sk)r.querySelector('.col').insertAdjacentHTML('beforeend',trBoxHTML(m));$('#msgs').appendChild(r);$('#msgs').scrollTop=1e9;return el;
+  if(m.fcard){el.classList.add('fc-msg');el.innerHTML=fmCardHTML(m.fcard)}else if(m.xj){el.classList.add('fc-msg');el.innerHTML=xjCardHTML(m.xj)}else if(m.yt&&window.ytMsgHTML){el.classList.add('msc-msg');r.classList.add('msc-row');['background:none','padding:0','border:0','border-radius:0','box-shadow:none','outline:0','clip-path:none','filter:none','overflow:visible'].forEach(d=>{const[a,b]=d.split(':');el.style.setProperty(a,b,'important')});el.innerHTML=window.ytMsgHTML(m.yt);el.addEventListener('click',ev=>{if(multiSelectMode)return;ev.preventDefault();ev.stopPropagation();window.ytOpen(m.yt)})}else if(m.music){el.classList.add('msc-msg');r.classList.add('msc-row');['background:none','padding:0','border:0','border-radius:0','box-shadow:none','outline:0','clip-path:none','filter:none','overflow:visible'].forEach(d=>{const[a,b]=d.split(':');el.style.setProperty(a,b,'important')});el.innerHTML=musicMsgHTML(m.music);el.addEventListener('click',ev=>{if(multiSelectMode)return;ev.preventDefault();ev.stopPropagation();musicMsgOpen(m.music)})}else if(m.life){el.classList.add('lf-msg');['background:none','padding:0','border:0','border-radius:0','box-shadow:none','outline:0'].forEach(d=>{const[a,b]=d.split(':');el.style.setProperty(a,b,'important')});el.innerHTML=lifeCardHTML(m)}else if(m.kin){el.classList.add('kn-msg');['background:none','padding:0','border:0','border-radius:0','box-shadow:none','outline:0'].forEach(d=>{const[a,b]=d.split(':');el.style.setProperty(a,b,'important')});el.innerHTML=kinMsgHTML(m)}else if(m.transfer){el.classList.add('tf-msg');el.innerHTML=trfCardHTML(m)}else if(m.image){el.classList.add('image-msg');el.innerHTML=`${m.content?`<div>${esc(m.content)}</div>`:''}<img src="${m.image}" alt="聊天图片" style="display:block;max-width:min(240px,62vw);max-height:320px;object-fit:contain;border-radius:12px;margin-top:${m.content?'6px':'0'}">`}else if(sk){el.classList.add('stk');el.innerHTML=`<img src="${sk.src}" alt="">`}else if(m.audio){el.classList.add('voice-msg');el.innerHTML=`<button type="button" class="voice-play" data-play-audio="${i}" aria-label="展开或收起语音文字"><span class="voice-arrow" aria-hidden="true"></span><span class="voice-wave" aria-hidden="true">${'<i></i>'.repeat(9)}</span></button><span class="voice-transcript">${esc(m.content||'语音消息')}</span>`;el.addEventListener('click',ev=>{if(multiSelectMode)return;if(msgLongPressed){msgLongPressed=false;ev.preventDefault();ev.stopPropagation();return}ev.preventDefault();ev.stopPropagation();el.classList.toggle('show-text')})}else {const _lp=lkParts(m.content);if(_lp)lkRender(el,_lp);else el.textContent=m.content}if(CC(cur).trOn&&m.trOpen&&m.role==='assistant'&&!m.image&&!m.audio&&!sk)r.querySelector('.col').insertAdjacentHTML('beforeend',trBoxHTML(m));$('#msgs').appendChild(r);$('#msgs').scrollTop=1e9;return el;
 }
 function applyChatWall(){const v=$('#v-chat');if(!v)return;const u=(CC(cur).wall||S.chatWall||'');v.style.backgroundImage=u?`url("${String(u).replace(/"/g,'%22')}")`:'';v.style.backgroundSize='cover';v.style.backgroundPosition='center';v.classList.toggle('has-wall',!!u)}
 function pickWall(cb){const i=document.createElement('input');i.type='file';i.accept='image/*';i.onchange=()=>{const f=i.files&&i.files[0];if(!f)return;const im=new Image();im.onload=()=>{const k=Math.min(1,1400/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);cb(c.toDataURL('image/jpeg',.82))};im.src=URL.createObjectURL(f)};i.click()}
@@ -6600,7 +6524,7 @@ async function gen(){
   try{
     try{await linksPrefetch(h)}catch(_){}const basePrompt=build(p,h,true,{pre:1});if((S.cfg.memoryMode||'traditional')==='vector'){try{const vm=await vectorMemoryPrompt(p,h);if(vm)basePrompt.push({role:'system',content:vm})}catch(memErr){toast('向量记忆检索失败，本次继续普通聊天：'+memErr.message)}}const prompt=basePrompt.concat([{role:'system',content:'在保持角色人设和自然对话的前提下，请一次性输出严格 JSON，不要 Markdown 代码块，格式为 {"thought":"角色此刻未说出口的内心想法（必填，不能为空）","messages":["第一条独立聊天消息","第二条独立聊天消息"],"reply":"兼容字段","image_prompt":""}。messages 是角色按真实聊天节奏连续发送的消息数组：结合语境，适合分开发的内容就拆成 2-5 条短消息，每条只放一个自然聊天气泡；不要把几句话用换行或一大段塞进同一个气泡。只有确实一句就能说清时才只输出一条。不要机械地每次都拆成多条。reply 可作为 messages 的兼容备用字段。thought 是必填字段：每一次回复都必须写，不能省略、不能留空，不要因为对话简短、气氛平淡或只回一两个字就跳过；写一两句简短的内心活动，要和这次的回复对得上。'+imgPromptRule()+'如果某条回复是针对对话里某一条具体消息的回应（用户说的或你自己之前说的都可以），可以偶尔（不要每条都用）把这一条写成对象 {"text":"回复内容","quote":"被引用消息的原文片段，原样摘抄，不超过30字"}，其余条目仍写成普通字符串。'},{role:'system',content:TRF_PROMPT()},{role:'system',content:LIFE_PROMPT()}].concat([{role:'system',content:vcSystemPrompt()}]).concat(avPrompt(cur)).concat((window.__callPrompt&&window.__callPrompt(cur))?[{role:'system',content:window.__callPrompt(cur)}]:[]).concat(CC(cur).narrOn?[{role:'system',content:narrPrompt(S.chats[cur])}]:[]).concat(CC(cur).trOn?[{role:'system',content:trMsgPrompt(CC(cur).trTo||'简体中文')}]:[]).concat([{role:'system',content:thkReminder(cur)}]));
     {const _t=prTip(p);if(_t)prompt.push({role:'system',content:_t})}{let _n=0;for(let i=h.length-1;i>=0&&h[i].role==='user';i--)_n++;if(_n>1)prompt.push({role:'system',content:'【本轮用户连发了'+_n+'条消息】上面最后一个用户回合里，每一行（或每个「[用户引用了…]」块）都是用户单独发的一条。请逐条回应，每条都要有对应的反应，不要只回最后一句；带「引用」的那条是在回复被引用的旧消息，要针对被引用的内容回应。'})}{const _sl=(typeof stkListAI==='function'?stkListAI():[]).filter(x=>x&&x.src&&(x.description||x.name)).slice(0,80);window.__stkMap={};_sl.forEach((x,i)=>{window.__stkMap['s'+(i+1)]=x.id});prompt.push({role:'system',content:_sl.length?'【表情包】你只能发下面这个列表里真实存在的表情包。想发时，在 messages 里单独加一条对象 {"sticker":"编号"}，编号只能取下表里的 s1、s2 这类值；不要自己编表情包，不要在文字里写「[表情包：…]」「［表情］」这类占位或画面描述。没有合适的就不发，可以用文字或颜文字带过。\n'+_sl.map((x,i)=>'s'+(i+1)+'：'+String(x.description||x.name).slice(0,40)).join('\n'):'【表情包】你现在没有任何可发的表情包。不要在文字里写「[表情包：…]」「［表情］」之类的占位或画面描述；用户要表情包时，如实说这边没有，或用文字、颜文字回应。'})}prompt.push({role:'system',content:ANTI_ECHO});prompt.push({role:'system',content:FMT_RULE+RECALL_RULE});if(redoNote)prompt.push({role:'system',content:redoNote});if(h.length&&h[h.length-1].role==='assistant')prompt.push({role:'user',content:proNudge(p,0,'cont')});{const lm=h[h.length-1];if(lm&&lm.role==='user'&&lm.t&&Date.now()-lm.t>=3600000)prompt.push({role:'system',content:gapNote(lm.t)});else{const _g=gapOpenNote(h);if(_g)prompt.push({role:'system',content:_g})}}window.__lastPrompt={t:Date.now(),id:p.id,msgs:prompt};const raw=await askClean(prompt,chatCfg(p.id));const _rsn=takeRsn();let _rsnU=0;const data=banFilter(parseAI(raw))
-    let replyQuotes=[],replies=[],replyNarr=[],replyTr=[],replyStk=[],_stkDrop=0,_rcLast=0;const _fakeStk=t=>/^\s*[\[［【(（]\s*(表情包|表情|贴纸|贴图|动图|sticker|meme|emoji)\s*[:：]/i.test(t);if(Array.isArray(data.messages)){data.messages.forEach(x=>{const isO=x&&typeof x==='object';if(isO&&x.recall_last&&!(x.text||x.content||x.narr||x.sticker)){_rcLast=1;return}if(isO&&x.sticker){const _id=(window.__stkMap||{})[String(x.sticker).trim()],_s=_id&&S.stickers.find(v=>v.id===_id);if(_s){replies.push('[表情包：'+(_s.description||_s.name||'')+']');replyQuotes.push('');replyNarr.push(false);replyTr.push('');replyStk.push(_s.id)}else _stkDrop++;return}if(!(isO&&x.narr)&&_fakeStk(String(isO?(x.text||x.content||x.reply||''):(x||'')))){_stkDrop++;return}const nr=isO&&x.narr?String(x.narr).trim():'',tx=nr||String(isO?(x.text||x.content||x.reply||''):(x||'')).trim();if(tx){replies.push(((isO&&!nr&&(x.recall===true||x.recall==='true'||x.recalled===true))?'\u0001RC':'')+tx);replyQuotes.push(isO&&!nr?String(x.quote||'').trim():'');replyNarr.push(!!nr);replyTr.push(isO&&!nr?String(x.tr||x.translation||'').trim():'');replyStk.push('')}})}if(!replies.length&&!_stkDrop&&!_rcLast){const out=String(data.reply||raw).trim();replies=out.split(/\n{2,}/).map(x=>x.trim()).filter(Boolean);if(replies.length===1&&out.length>180){const parts=out.match(/[^。！？!?]+[。！？!?]?/g)||[out];if(parts.length>=3)replies=parts.map(x=>x.trim()).filter(Boolean)}}if(!replies.length&&!_stkDrop&&!_rcLast)replies=[String(data.reply||raw).trim()];if(replies.some((t,i)=>!replyStk[i]&&_fakeStk(t))){const _k=replies.map((t,i)=>!(!replyStk[i]&&_fakeStk(t)));_stkDrop+=_k.filter(v=>!v).length;replies=replies.filter((_,i)=>_k[i]);replyNarr=replyNarr.filter((_,i)=>_k[i]);replyQuotes=replyQuotes.filter((_,i)=>_k[i]);replyTr=replyTr.filter((_,i)=>_k[i]);replyStk=replyStk.filter((_,i)=>_k[i])}if(_stkDrop)toast('已拦截 AI 编造的表情包（只能发表情包库里的）');{const _e=(THK&&THK.cid===gid&&THK.el)?THK.el:el;if(_e&&_e.parentNode)_e.remove();THK=null}const thoughtTr=String(data.thought_tr||data.thoughtTr||'').trim();const voiceObj=vcOn(gid)?vcParse(data.voice):null;const songObj=(()=>{const x=data.song;if(!x||typeof x!=='object')return null;const t=String(x.title||'').trim();return t?{title:t,artist:String(x.artist||'').trim(),lyric:String(x.lyric||'').trim(),tag:String(x.tag||'').trim()}:null})();for(let k=0;k<replies.length;k++)if(replyNarr[k])replies[k]=await narrCN(replies[k]);const replyChatId=gid;let thoughtDone=0,_lastA=null,_vErrShown=0;const _n0=h.length;if(_rcLast){for(let q=h.length-1;q>=0;q--){const z=h[q];if(z&&z.role==='assistant'&&!z.recalled&&!z.narr&&(z.content||z.image||z.stk)){z.recalled=true;break}}save();if(cur===gid)draw()}for(let idx=0;idx<replies.length;idx++){if(idx>0&&cur===replyChatId){await new Promise(resolve=>setTimeout(resolve,520+Math.floor(Math.random()*420)));}let _tx=replies[idx],_rc=false;if(_tx.charCodeAt(0)===1){_rc=true;_tx=_tx.slice(3)}if(!replyNarr[idx]&&!replyStk[idx]&&/^\s*[\[［【(（][^\]］】)）]{0,24}撤回了?(一条|1条)?(消息|信息)[^\]］】)）]{0,12}[\]］】)）]\s*$/.test(_tx)){const _t=_lastA||rcLastA(h);if(_t){_t.recalled=true;save();if(cur===gid)draw()}continue}const isN=!!replyNarr[idx];if(_rc&&!isN&&!replyStk[idx]){const _old=rcTarget(h,_tx);if(_old){_old.recalled=true;save();if(cur===gid)draw();continue}}{let _segs=(!isN&&!replyStk[idx])?splitVoiceReply(_tx):null;if(!_segs&&!isN&&!replyStk[idx]&&hasVoiceCue(_tx))_segs=[{type:'voice',content:cleanVoiceText(_tx)||_tx}];const _pieces=_segs||[{type:'text',content:_tx}];for(let _pi=0;_pi<_pieces.length;_pi++){const _pc=_pieces[_pi],_fst=_pi===0;if(_pc.type==='voice'){let _aud='simulated-voice';try{_aud=await makeVoice(_pc.content,gid)}catch(_e){if(!_vErrShown){_vErrShown=1;toast('语音合成失败，先用系统朗读替代：'+((_e&&_e.message)||_e))}}h.push({role:'assistant',content:_pc.content,audio:_aud,t:Date.now(),...((!thoughtDone&&(thoughtDone=1))?{thought:String(data.thought||'').trim(),...(thoughtTr&&thoughtTr!==String(data.thought||'').trim()?{thoughtTr}:{}),...(songObj?{song:songObj}:{}),...(voiceObj?{voice:voiceObj}:{})}:{})});}else{if(!_pc.content)continue;h.push({role:'assistant',content:_pc.content,...(_rc&&!isN&&!replyStk[idx]?{recalled:true}:{}),...(replyStk[idx]?{stk:replyStk[idx]}:{}),...(isN?{narr:1}:((!thoughtDone&&(thoughtDone=1))?{thought:String(data.thought||'').trim(),...(thoughtTr&&thoughtTr!==String(data.thought||'').trim()?{thoughtTr}:{}),...(songObj?{song:songObj}:{}),...(voiceObj?{voice:voiceObj}:{})}:{thought:''})),t:Date.now(),...((!isN&&_rsn&&!_rsnU&&(_rsnU=1))?{reasoning:_rsn}:{}),...(_fst&&!isN?findQuote(h,replyQuotes[idx]):{}),...(!isN&&replyTr[idx]?{tr:replyTr[idx],trLang:CC(gid).trTo||'简体中文'}:{})});}_lastA=h[h.length-1];save();if(cur===gid)draw();}}}try{thkBackfill(h,_n0,gid,data)}catch(_){}trfApplyAI(h,data,gid);try{kinApplyAI(h,data,gid)}catch(_){}try{lifeApplyAI(h,data,gid)}catch(_){}try{avApplyAI(gid,data)}catch(_){}try{window.__callApplyAI&&window.__callApplyAI(gid,data)}catch(_){}if(S.cfg.imageEnabled&&String(data.image_prompt||'').trim()){try{const im=await generateImage(String(data.image_prompt).trim(),{pid:gid});h.push({role:'assistant',content:'',image:im,thought:'我把刚才描述的画面生成出来了。',t:Date.now()})}catch(imgErr){h.push({role:'assistant',content:'图片生成失败：'+imgErr.message,t:Date.now()})}}save();try{await maybeAutoSummarize(gid)}catch(_){}
+    let replyQuotes=[],replies=[],replyNarr=[],replyTr=[],replyStk=[],_stkDrop=0,_rcLast=0;const _fakeStk=t=>/^\s*[\[［【(（]\s*(表情包|表情|贴纸|贴图|动图|sticker|meme|emoji)\s*[:：]/i.test(t);if(Array.isArray(data.messages)){data.messages.forEach(x=>{const isO=x&&typeof x==='object';if(isO&&x.recall_last&&!(x.text||x.content||x.narr||x.sticker)){_rcLast=1;return}if(isO&&x.sticker){const _id=(window.__stkMap||{})[String(x.sticker).trim()],_s=_id&&S.stickers.find(v=>v.id===_id);if(_s){replies.push('[表情包：'+(_s.description||_s.name||'')+']');replyQuotes.push('');replyNarr.push(false);replyTr.push('');replyStk.push(_s.id)}else _stkDrop++;return}if(!(isO&&x.narr)&&_fakeStk(String(isO?(x.text||x.content||x.reply||''):(x||'')))){_stkDrop++;return}const nr=isO&&x.narr?String(x.narr).trim():'',tx=nr||String(isO?(x.text||x.content||x.reply||''):(x||'')).trim();if(tx){replies.push(((isO&&!nr&&(x.recall===true||x.recall==='true'||x.recalled===true))?'\u0001RC':'')+tx);replyQuotes.push(isO&&!nr?String(x.quote||'').trim():'');replyNarr.push(!!nr);replyTr.push(isO&&!nr?String(x.tr||x.translation||'').trim():'');replyStk.push('')}})}if(!replies.length&&!_stkDrop&&!_rcLast){const out=String(data.reply||raw).trim();replies=out.split(/\n{2,}/).map(x=>x.trim()).filter(Boolean);if(replies.length===1&&out.length>180){const parts=out.match(/[^。！？!?]+[。！？!?]?/g)||[out];if(parts.length>=3)replies=parts.map(x=>x.trim()).filter(Boolean)}}if(!replies.length&&!_stkDrop&&!_rcLast)replies=[String(data.reply||raw).trim()];if(replies.some((t,i)=>!replyStk[i]&&_fakeStk(t))){const _k=replies.map((t,i)=>!(!replyStk[i]&&_fakeStk(t)));_stkDrop+=_k.filter(v=>!v).length;replies=replies.filter((_,i)=>_k[i]);replyNarr=replyNarr.filter((_,i)=>_k[i]);replyQuotes=replyQuotes.filter((_,i)=>_k[i]);replyTr=replyTr.filter((_,i)=>_k[i]);replyStk=replyStk.filter((_,i)=>_k[i])}if(_stkDrop)toast('已拦截 AI 编造的表情包（只能发表情包库里的）');{const _e=(THK&&THK.cid===gid&&THK.el)?THK.el:el;if(_e&&_e.parentNode)_e.remove();THK=null}const thoughtTr=String(data.thought_tr||data.thoughtTr||'').trim();const voiceObj=vcOn(gid)?vcParse(data.voice):null;const songObj=(()=>{const x=data.song;if(!x||typeof x!=='object')return null;const t=String(x.title||'').trim();return t?{title:t,artist:String(x.artist||'').trim(),lyric:String(x.lyric||'').trim(),tag:String(x.tag||'').trim()}:null})();for(let k=0;k<replies.length;k++)if(replyNarr[k])replies[k]=await narrCN(replies[k]);const replyChatId=gid;let thoughtDone=0,_lastA=null;const _n0=h.length;if(_rcLast){for(let q=h.length-1;q>=0;q--){const z=h[q];if(z&&z.role==='assistant'&&!z.recalled&&!z.narr&&(z.content||z.image||z.stk)){z.recalled=true;break}}save();if(cur===gid)draw()}for(let idx=0;idx<replies.length;idx++){if(idx>0&&cur===replyChatId){await new Promise(resolve=>setTimeout(resolve,520+Math.floor(Math.random()*420)));}let _tx=replies[idx],_rc=false;if(_tx.charCodeAt(0)===1){_rc=true;_tx=_tx.slice(3)}if(!replyNarr[idx]&&!replyStk[idx]&&/^\s*[\[［【(（][^\]］】)）]{0,24}撤回了?(一条|1条)?(消息|信息)[^\]］】)）]{0,12}[\]］】)）]\s*$/.test(_tx)){const _t=_lastA||rcLastA(h);if(_t){_t.recalled=true;save();if(cur===gid)draw()}continue}const isN=!!replyNarr[idx];if(_rc&&!isN&&!replyStk[idx]){const _old=rcTarget(h,_tx);if(_old){_old.recalled=true;save();if(cur===gid)draw();continue}}h.push({role:'assistant',content:_tx,...(_rc&&!isN&&!replyStk[idx]?{recalled:true}:{}),...(replyStk[idx]?{stk:replyStk[idx]}:{}),...(isN?{narr:1}:((!thoughtDone&&(thoughtDone=1))?{thought:String(data.thought||'').trim(),...(thoughtTr&&thoughtTr!==String(data.thought||'').trim()?{thoughtTr}:{}),...(songObj?{song:songObj}:{}),...(voiceObj?{voice:voiceObj}:{})}:{thought:''})),t:Date.now(),...((!isN&&_rsn&&!_rsnU&&(_rsnU=1))?{reasoning:_rsn}:{}),...(isN?{}:findQuote(h,replyQuotes[idx])),...(!isN&&replyTr[idx]?{tr:replyTr[idx],trLang:CC(gid).trTo||'简体中文'}:{})});_lastA=h[h.length-1];save();if(cur===gid)draw();}try{thkBackfill(h,_n0,gid,data)}catch(_){}trfApplyAI(h,data,gid);try{kinApplyAI(h,data,gid)}catch(_){}try{lifeApplyAI(h,data,gid)}catch(_){}try{avApplyAI(gid,data)}catch(_){}try{window.__callApplyAI&&window.__callApplyAI(gid,data)}catch(_){}if(S.cfg.imageEnabled&&String(data.image_prompt||'').trim()){try{const im=await generateImage(String(data.image_prompt).trim(),{pid:gid});h.push({role:'assistant',content:'',image:im,thought:'我把刚才描述的画面生成出来了。',t:Date.now()})}catch(imgErr){h.push({role:'assistant',content:'图片生成失败：'+imgErr.message,t:Date.now()})}}save();try{await maybeAutoSummarize(gid)}catch(_){}
   }catch(e){{const _e=(THK&&THK.cid===gid&&THK.el&&THK.el.parentNode)?THK.el:el;_e.textContent='请求失败：'+e.message;_e.classList.add('err')}setBusy(0);return}
   setBusy(0);if(cur===gid)draw();
 }
@@ -7278,7 +7202,7 @@ $('#import-worlds').onclick=()=>{$('#wb-action-menu')?.classList.remove('on');xr
 $('#wb-export').onclick=()=>{$('#wb-action-menu')?.classList.remove('on');xrExportPick('world')};
 
 /* settings */
-const FS=[['#c-base','cfg','base'],['#c-key','cfg','key'],['#c-model','cfg','model'],['#c-temp','cfg','temp'],['#c-maxtokens','cfg','maxTokens'],['#c-hist','cfg','hist'],['#m-name','me','name'],['#m-handle','me','handle'],['#m-bio','me','bio']];
+const FS=[['#c-base','cfg','base'],['#c-key','cfg','key'],['#c-model','cfg','model'],['#c-temp','cfg','temp'],['#c-hist','cfg','hist'],['#m-name','me','name'],['#m-handle','me','handle'],['#m-bio','me','bio']];
 let settingsPage='main';
 function rSettings(){
   const showSetting=k=>{settingsPage=k;$('#v-settings').classList.toggle('detail',k!=='main');$$('#v-settings .body').forEach(e=>e.style.display='none');const target=$('#settings-'+k);if(target)target.style.display='block';if(k==='prompt')rRolePrompt();if(k==='memory'){const mode=S.cfg.memoryMode||'traditional';$('#memory-mode-traditional').checked=mode==='traditional';$('#memory-mode-vector').checked=mode==='vector';$('#c-embedding-base').value=S.cfg.embeddingBase||'';$('#c-embedding-key').value=S.cfg.embeddingKey||'';$('#c-embedding-model').value=S.cfg.embeddingModel||'text-embedding-3-small';$('#ios-memory-mode').textContent=mode==='vector'?'向量记忆':'传统记忆';$('#vector-connection-card').style.display=mode==='vector'?'block':'none';$('#vector-retrieval-card').style.display=mode==='vector'?'block':'none';$('#c-memory-topk').value=S.cfg.memoryTopK||12;$('#c-memory-minscore').value=S.cfg.memoryMinScore||0.4}$('#v-settings .bar h2').textContent=k==='main'?'设置':({'profile':'我的资料','appearance':'外观','innervoice':'心声预设','api':'模型与 API','imageapi':'生图 API','data':'数据与备份','prompt':'AI 扮演提示词','memory':'记忆模式','voice':'语音接入（MiniMax）','system':'系统（保活与通知）'}[k]||'设置');if(k==='voice'){const en=$('#c-voice-enabled');if(en)en.checked=!!S.cfg.voiceEnabled;const v=[['c-voice-base','voiceBase','https://api.minimax.io/v1'],['c-voice-key','voiceKey',''],['c-voice-group','voiceGroupId',''],['c-voice-model','voiceModel','speech-02-turbo'],['c-voice-id','voiceId','female-shaonv'],['c-voice-speed','voiceSpeed',1],['c-voice-vol','voiceVol',1],['c-voice-pitch','voicePitch',0]];v.forEach(([id,key,def])=>{const el=$('#'+id);if(el)el.value=S.cfg[key]??def})}};
@@ -7318,7 +7242,7 @@ $('#save-imageapi').onclick=()=>{S.cfg.imageProvider=ip.value;Object.entries(fie
    finally{tb.disabled=false;tb.textContent='测试生图配置'}}}
  }
   const pullBtn=$('#pull-models');if(pullBtn)pullBtn.onclick=async()=>{const base=$('#c-base').value.trim().replace(/\/+$/,'');const key=$('#c-key').value.trim();const out=$('#models-result');if(!base)return toast('请先填写接口地址');if(!key)return toast('请先填写 API Key');pullBtn.disabled=true;pullBtn.textContent='拉取中…';out.textContent='正在获取模型列表…';try{const res=await fetch(base+'/models',{headers:{Authorization:'Bearer '+key}});if(!res.ok)throw new Error('HTTP '+res.status+'：'+(await res.text()).slice(0,180));const json=await res.json();const models=Array.isArray(json.data)?json.data.map(x=>x.id).filter(Boolean):Array.isArray(json.models)?json.models.map(x=>typeof x==='string'?x:x.id).filter(Boolean):[];if(!models.length)throw new Error('接口没有返回可识别的模型列表');models.sort((a,b)=>a.localeCompare(b));const select=$('#c-model-select');select.innerHTML='<option value="">请选择一个模型（共 '+models.length+' 个）</option>'+models.map(id=>'<option value="'+esc(id)+'">'+esc(id)+'</option>').join('');select.onchange=()=>{if(select.value){$('#c-model').value=select.value;S.cfg.model=select.value;save();out.textContent='已选择模型：'+select.value}};const current=$('#c-model').value;if(models.includes(current))select.value=current;else if(models.length===1){select.value=models[0];$('#c-model').value=models[0];S.cfg.model=models[0];save()}out.textContent='已拉取 '+models.length+' 个模型，请点击下方列表选择。';}catch(err){out.textContent='拉取失败：'+err.message+'。请检查接口是否支持 GET /models、API Key 和浏览器跨域（CORS）。'}finally{pullBtn.disabled=false;pullBtn.textContent='拉取模型'}};
-  const presetSelect=$('#api-preset-select');if(presetSelect){const renderPresets=()=>{presetSelect.innerHTML='<option value="">选择已保存预设</option>'+S.apiPresets.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')};renderPresets();$('#api-preset-save').onclick=()=>{const name=$('#api-preset-name').value.trim();if(!name)return toast('先给预设起个名字');const data={base:$('#c-base').value.trim(),key:$('#c-key').value,model:$('#c-model').value.trim(),temp:Number($('#c-temp').value||.8),hist:Number($('#c-hist').value||30),stream:$('#c-stream').checked};const old=S.apiPresets.find(x=>x.name===name);if(old)Object.assign(old,data);else S.apiPresets.push(Object.assign({id:uid(),name},data));save();renderPresets();toast('API 预设已保存')};$('#api-preset-load').onclick=()=>{const x=S.apiPresets.find(x=>x.id===presetSelect.value);if(!x)return toast('请先选择一个预设');['base','key','model','hist','stream'].forEach(k=>{if(k==='stream')$('#c-stream').checked=!!x[k];else $('#c-'+k).value=x[k]??'';S.cfg[k]=x[k]});save();toast('已载入 API 预设')};$('#api-preset-delete').onclick=()=>{const x=S.apiPresets.find(x=>x.id===presetSelect.value);if(!x)return toast('请先选择要删除的预设');if(confirm('删除 API 预设「'+x.name+'」？')){S.apiPresets=S.apiPresets.filter(y=>y.id!==x.id);save();renderPresets();toast('预设已删除')}}}
+  const presetSelect=$('#api-preset-select');if(presetSelect){const renderPresets=()=>{presetSelect.innerHTML='<option value="">选择已保存预设</option>'+S.apiPresets.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')};renderPresets();$('#api-preset-save').onclick=()=>{const name=$('#api-preset-name').value.trim();if(!name)return toast('先给预设起个名字');const data={base:$('#c-base').value.trim(),key:$('#c-key').value,model:$('#c-model').value.trim(),temp:Number($('#c-temp').value||.8),hist:Number($('#c-hist').value||30),stream:$('#c-stream').checked};const old=S.apiPresets.find(x=>x.name===name);if(old)Object.assign(old,data);else S.apiPresets.push(Object.assign({id:uid(),name},data));save();renderPresets();toast('API 预设已保存')};$('#api-preset-load').onclick=()=>{const x=S.apiPresets.find(x=>x.id===presetSelect.value);if(!x)return toast('请先选择一个预设');['base','key','model','temp','hist','stream'].forEach(k=>{if(k==='stream')$('#c-stream').checked=!!x[k];else $('#c-'+k).value=x[k]??'';S.cfg[k]=x[k]});save();toast('已载入 API 预设')};$('#api-preset-delete').onclick=()=>{const x=S.apiPresets.find(x=>x.id===presetSelect.value);if(!x)return toast('请先选择要删除的预设');if(confirm('删除 API 预设「'+x.name+'」？')){S.apiPresets=S.apiPresets.filter(y=>y.id!==x.id);save();renderPresets();toast('预设已删除')}}}
   $$('#c-theme button').forEach(b=>{b.classList.toggle('on',b.dataset.v===S.theme);b.onclick=()=>{S.theme=b.dataset.v;save();applyTheme();rSettings()}});
   {const dti=$('#dtc-input');if(dti){const cur0=(S.desktop&&S.desktop.textColor)||'',smp=document.querySelector('#v-home .app[data-go]'),rgb=c=>{const m=String(c).match(/\d+/g);return m?'#'+m.slice(0,3).map(n=>(+n).toString(16).padStart(2,'0')).join(''):'#111111'};
    dti.value=cur0||rgb(smp?getComputedStyle(smp).color:'rgb(17,17,17)');$('#dtc-state').textContent=cur0?cur0.toUpperCase():'跟随日夜间';
@@ -7366,324 +7290,6 @@ $('#expzip').onclick=()=>{const data=new TextEncoder().encode(JSON.stringify(S))
 $('#imp').onclick=()=>{const i=document.createElement('input');i.type='file';i.accept='.json,.zip,application/json,application/zip';i.onchange=async()=>{const f=i.files&&i.files[0];if(!f)return;try{let obj;if(/\.zip$/i.test(f.name)){const ab=await f.arrayBuffer();const json=await readJsonFromZip(ab);obj=JSON.parse(json)}else obj=JSON.parse(await f.text());if(!obj||typeof obj!=='object')throw new Error('文件内容不是有效备份');S=Object.assign(DEF(),obj);S.cfg=Object.assign(DEF().cfg,S.cfg||{});const saved=await save();if(!saved)throw new Error('备份已读取，但写入本地数据库失败；请勿清除旧数据');location.reload()}catch(e){alert('导入失败：'+e.message)}};i.click()};
 async function readJsonFromZip(ab){const v=new DataView(ab);let off=0;while(off+30<ab.byteLength){if(v.getUint32(off,true)!==0x04034b50)break;const method=v.getUint16(off+8,true),cs=v.getUint32(off+18,true),nl=v.getUint16(off+26,true),el=v.getUint16(off+28,true),name=new TextDecoder().decode(new Uint8Array(ab,off+30,nl)),start=off+30+nl+el;if(name.toLowerCase().endsWith('.json')){const bytes=new Uint8Array(ab,start,cs);if(method===0)return new TextDecoder().decode(bytes);if(method===8&&'DecompressionStream'in window)return await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();throw new Error('此 ZIP 压缩方式不受支持')}off=start+cs}throw new Error('ZIP 内没有 JSON 备份文件')}
 
-
-function __zipDir(ab){
-  const dv=new DataView(ab),u8=new Uint8Array(ab);
-  let eocd=-1;
-  const min=Math.max(0,ab.byteLength-22-65535);
-  for(let i=ab.byteLength-22;i>=min;i--){if(dv.getUint32(i,true)===0x06054b50){eocd=i;break;}}
-  if(eocd<0)throw new Error('不是有效的 ZIP 文件（找不到中央目录）');
-  const total=dv.getUint16(eocd+10,true),off=dv.getUint32(eocd+16,true);
-  if(!total){const t=dv.getUint16(eocd+8,true);if(!t)throw new Error('ZIP 是空的');}
-  const td=new TextDecoder(),map=new Map();let p=off;
-  for(let n=0;n<total;n++){
-    if(p+46>ab.byteLength||dv.getUint32(p,true)!==0x02014b50)break;
-    const method=dv.getUint16(p+10,true),csize=dv.getUint32(p+20,true);
-    const nl=dv.getUint16(p+28,true),el=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true),lo=dv.getUint32(p+42,true);
-    const name=td.decode(u8.subarray(p+46,p+46+nl));
-    map.set(name,{method,csize,lo});
-    p+=46+nl+el+cl;
-  }
-  if(!map.size)throw new Error('ZIP 目录读取失败');
-  return {u8,dv,map};
-}
-async function __zipGet(z,name){
-  const e=z.map.get(name);
-  if(!e)return null;
-  const lnl=z.dv.getUint16(e.lo+26,true),lel=z.dv.getUint16(e.lo+28,true);
-  const start=e.lo+30+lnl+lel;
-  if(start>z.u8.length)return null;
-  const raw=z.u8.subarray(start,start+e.csize);
-  if(e.method===0)return raw;
-  if(e.method!==8)throw new Error('不支持的压缩方式 '+e.method);
-  if(typeof DecompressionStream==='undefined')throw new Error('当前浏览器不支持解压，请用 Chrome / Edge / 新版 Safari 打开');
-  try{
-    const buf=await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer();
-    return new Uint8Array(buf);
-  }catch(err){throw new Error('解压失败：'+name+'（'+((err&&err.message)||err)+'）');}
-}
-function __mimeOf(b){return b[0]===0xff&&b[1]===0xd8?'image/jpeg':b[0]===0x89&&b[1]===0x50?'image/png':b[0]===0x47&&b[1]===0x49?'image/gif':(b[0]===0x52&&b[1]===0x49&&b[8]===0x57&&b[9]===0x45)?'image/webp':b[0]===0x3c?'image/svg+xml':'application/octet-stream';}
-function __b64(b){let s='';const K=0x8000;for(let i=0;i<b.length;i+=K)s+=String.fromCharCode.apply(null,b.subarray(i,i+K));return btoa(s);}
-async function importLegacyBackup(file){
-  const box=document.createElement('div');
-  box.style.cssText='position:fixed;inset:0;z-index:999999;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:24px';
-  box.innerHTML='<div style="max-width:320px;background:#fff;color:#17191c;border-radius:18px;padding:20px;text-align:center;font:15px -apple-system,sans-serif"><div style="font-size:22px">📦</div><div id="__legimp_t" style="margin-top:8px;line-height:1.5">正在读取备份包…</div><div style="margin-top:6px;font-size:12px;color:#888">文件较大时请耐心等待，不要退出</div></div>';
-  document.body.appendChild(box);
-  const tip=t=>{const el=document.getElementById('__legimp_t');if(el)el.textContent=t;};
-  const done=()=>{const b=document.getElementById('__legimp_t')&&document.getElementById('__legimp_t').closest('div');const o=document.querySelector('#__legimp_t')?.parentElement?.parentElement;if(o)o.remove();};
-  try{
-    if(file.size>250*1024*1024)throw new Error('文件超过 250MB，手机内存可能不足');
-    tip('正在读取文件（'+Math.round(file.size/1048576)+'MB）…');
-    const ab=await file.arrayBuffer();
-    tip('正在解析压缩包目录…');
-    const z=__zipDir(ab);
-    const names=[...z.map.keys()];
-    if(!names.some(n=>n.startsWith('stores/')))throw new Error('这不是旧版全量备份包：里面没有 stores/ 目录');
-    const td=new TextDecoder();
-    const readJson=async n=>{const b=await __zipGet(z,n);return b?JSON.parse(td.decode(b)):null;};
-    const loadStore=async prefix=>{
-      const list=names.filter(n=>n.startsWith('stores/'+prefix+'.')&&n.endsWith('.json')).sort();
-      let out=[];for(const n of list){const d=await readJson(n);if(Array.isArray(d))out=out.concat(d);else if(d)out.push(d);}
-      return out;
-    };
-    tip('正在读取 API 与配置…');
-    let metadata={};try{metadata=await readJson('metadata.json')||{};}catch(e){}
-    tip('正在读取角色…');
-    const characters=await loadStore('characters');
-    tip('正在读取聊天记录（可能较慢）…');
-    const messages=await loadStore('messages');
-    if(!characters.length&&!messages.length)throw new Error('包里没有找到角色或聊天记录');
-    tip('正在读取世界书 / 记忆 / 日记…');
-    const worldbooks=await loadStore('worldbooks');
-    const memoryNodes=await loadStore('memoryNodes');
-    const diaries=await loadStore('diaries');
-    const socialPosts=await loadStore('socialPosts');
-    tip('正在读取表情包…');
-    const savedEmojis=await loadStore('savedEmojis');
-    const emojiCats=await loadStore('emojiCategories');
-    tip('正在读取 API 预设…');
-    const apiPresetRaw=await loadStore('apiPresets');
-    const greetByChar={};
-    for(const m of messages){const md=m.metadata||{};if(m.role==='assistant'&&md.greeting){(greetByChar[m.charId]=greetByChar[m.charId]||[]).push(m.content||'');}}
-    const charHandles=(metadata.socialAppData&&metadata.socialAppData.charHandles)||{};
-    const imgRefOf=m=>{
-      const md=m.metadata||{};
-      if(m.type!=='image')return '';
-      let r=m.content||'';
-      if(typeof r!=='string'||!r.startsWith('blobref:')){r='';for(const k of ['pic','image','url','src']){const v=md[k];if(typeof v==='string'&&(v.startsWith('blobref:')||v.startsWith('data:'))){r=v;break;}}}
-      return typeof r==='string'?(r.startsWith('blobref:')||r.startsWith('data:')?r:''):'';
-    };
-    const need=new Set();
-    const addRef=r=>{if(typeof r==='string'&&r.startsWith('blobref:'))need.add(r.slice(8));};
-    for(const c of characters)addRef(c.avatar);
-    for(const m of messages){const r=imgRefOf(m);if(r)addRef(r);}
-    for(const p of socialPosts)(p.images||[]).forEach(addRef);
-    for(const d of diaries)((d.metadata||{}).xsjImages||[]).forEach(addRef);
-    for(const e of savedEmojis)addRef(e.url);
-    const cache=new Map();
-    if(need.size){
-      let i=0;
-      for(const id of need){
-        i++;if(i%10===0)tip('正在解压图片 '+i+'/'+need.size+'…');
-        try{
-          const b=await __zipGet(z,'blobs/'+id);
-          cache.set(id,b&&b.length?('data:'+__mimeOf(b)+';base64,'+__b64(b)):'');
-        }catch(e){cache.set(id,'');}
-      }
-    }
-    const uriOf=ref=>{
-      if(typeof ref!=='string'||!ref.startsWith('blobref:'))return ref||'';
-      const v=cache.get(ref.slice(8));
-      return v===undefined?ref:v;
-    };
-    tip('正在整理表情包…');
-    const catName={};for(const c of emojiCats)catName[c.id]=c.name||'默认';
-    const stickerGroups=['默认'];
-    const stickerList=[];
-    {
-      let si=0;
-      for(const e of savedEmojis){
-        si++;
-        if(si%10===0)tip('正在整理表情包 '+si+'/'+savedEmojis.length+'…');
-        let src='';
-        const u=e.url||'';
-        if(u.startsWith('blobref:'))src=cache.get(u.slice(8))||'';
-        else if(u.startsWith('data:')||/^https?:/.test(u))src=u;
-        if(!src)continue;
-        if(src.startsWith('data:image/')&&!/^data:image\/gif/i.test(src)){
-          src=await new Promise(res=>{try{const im=new Image();im.onload=()=>{try{const k=Math.min(1,160/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.width*k));c.height=Math.max(1,Math.round(im.height*k));c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.5));}catch(err){res(src)}};im.onerror=()=>res(src);im.src=src;}catch(err){res(src)}});
-        }
-        const raw=String(e.name||'').replace(/^[0-9a-f]{16,}\.(?:gif|png|jpe?g|webp|bmp)?/i,'').replace(/\.[a-z0-9]{2,4}$/i,'').replace(/^[.\s]+/,'').trim();
-        const g=catName[e.categoryId]||'默认';
-        if(!stickerGroups.includes(g))stickerGroups.push(g);
-        stickerList.push({id:'sk'+si+'_'+Math.random().toString(36).slice(2,7),name:(raw||'表情').slice(0,16),description:'',src,group:g});
-      }
-    }
-    const srcToStk=new Map();for(const s of stickerList)if(s.src&&!srcToStk.has(s.src))srcToStk.set(s.src,s.id);
-    tip('正在整理联系人…');
-    const au=(typeof S!=='undefined'&&S.activeUserProfile)||'u1';
-    const personas=[],seen=new Set();
-    for(const c of characters){
-      const cid=c.id;seen.add(cid);
-      const handles=charHandles[cid]||[];
-      const handle=(handles[0]&&handles[0].handle)||'';
-      let prompt=c.systemPrompt||'';
-      const wv=c.worldview||'';
-      if(wv&&wv.trim())prompt=prompt?(prompt+'\n\n'+wv):wv;
-      const _vp=c.voiceProfile&&c.voiceProfile.voiceId?{voiceId:c.voiceProfile.voiceId,model:c.voiceProfile.model||'',speed:c.voiceProfile.speed,name:c.voiceProfile.voiceName||'',enabled:!!c.chatVoiceEnabled}:null;
-      personas.push({id:cid,name:c.name||cid,handle,bio:c.description||'',prompt,greet:(greetByChar[cid]||[]).join('\n'),avatar:uriOf(c.avatar||''),boundUser:au,group:'',...( _vp?{voice:_vp}:{})});
-    }
-    for(const m of messages){
-      const cid=m.charId;
-      if(cid&&!seen.has(cid)){
-        seen.add(cid);
-        personas.push({id:cid,name:String(cid).replace(/_/g,' ').trim()||cid,handle:cid,bio:'（迁移自旧备份的内置角色）',prompt:'',greet:(greetByChar[cid]||[]).join('\n'),avatar:'',boundUser:au,group:''});
-      }
-    }
-    tip('正在整理聊天记录…');
-    const byChar={};
-    for(const m of messages){(byChar[m.charId]=byChar[m.charId]||[]).push(m);}
-    for(const cid in byChar)byChar[cid].sort((a,b)=>((a.timestamp||0)-(b.timestamp||0))||((a.id||0)-(b.id||0)));
-    const mapMsg=m=>{
-      const md=m.metadata||{};
-      let c=m.content==null?'':String(m.content);
-      if(/<\/?语音|<#/.test(c)){const had=/<语音/.test(c);c=c.replace(/<\/?语音[^>]*>/g,'').replace(/<#[^#>]*#>/g,'').trim();if(had)c=c.replace(/^(\s*\([a-zA-Z][a-zA-Z\s,'’\-]{0,24}\)\s*)+/,'').trim();}
-      const out={role:m.role||'assistant',content:c,t:m.timestamp||0};
-      if(m.type==='image'){
-        let r=c.startsWith('blobref:')?c:'';
-        if(!r)for(const k of ['pic','image','url','src']){const v=md[k];if(typeof v==='string'&&(v.startsWith('blobref:')||v.startsWith('data:')||/^https?:\/\//.test(v))){r=v;break;}}
-        if(r){const u=uriOf(r);if(u&&u.indexOf('data:image')===0)out.image=u;}
-        out.content=md.xsjText||(out.image?'':'[图片]');
-      }else if(m.type==='emoji'){
-        const u=c.startsWith('blobref:')?uriOf(c):'';
-        const sid=u&&u.indexOf('data:image')===0?srcToStk.get(u):'';
-        if(sid){out.stk=sid;out.content='';}
-        else out.content='[表情]';
-      }else if(m.type==='voice'){
-        out.content=c.startsWith('blobref:')?'[语音]':c;
-      }else if(c.startsWith('blobref:')){
-        out.content='[附件]';
-      }
-      if(!out.image&&!out.stk&&(md.kind==='voice'||m.type==='voice'||hasVoiceCue(out.content))){out.audio='transcript-only';out.content=cleanVoiceText(out.content)||out.content;}
-      if(md.greeting)out.greeting=true;
-      if(md.replyTo)out.quote={text:String(md.replyTo).slice(0,200)};
-      return out;
-    };
-    const chats={};
-    for(const cid in byChar)chats[cid]=byChar[cid].map(mapMsg);
-    tip('正在整理世界书与记忆…');
-    const worlds=worldbooks.map(wb=>{
-      const kr=wb.key||[];
-      const keys=Array.isArray(kr)?kr.filter(Boolean).join(','):String(kr||'');
-      return {id:wb.id,title:wb.title||'未命名世界书',content:wb.content||'',keys,on:!wb.disable,trigger:(wb.constant||!keys)?'global':'keyword',scope:'global',position:'after',contacts:[]};
-    });
-    const nodesByChar={};
-    for(const n of memoryNodes)(nodesByChar[n.charId]=nodesByChar[n.charId]||[]).push(n);
-    const cc={};
-    for(const p of personas){
-      const nodes=nodesByChar[p.id]||[];
-      cc[p.id]={wb:[],stk:[],sys:'',css:'',memoryEntries:nodes.map(n=>({text:n.content||'',createdAt:n.createdAt||n.lastAccessedAt||0,merged:false,mood:n.mood,tags:n.tags||[],importance:n.importance})),traditionalMemories:[],traditionalMemory:''};
-    }
-    const posts=socialPosts.map(sp=>{
-      const pid=sp.authorCharId||'me';
-      const o={id:sp.id,pid,text:sp.content||'',time:sp.timestamp||0,images:(sp.images||[]).map(uriOf),likes:sp.likes||0,views:sp.views||0,title:sp.title||'',tags:sp.tags||[],translation:null};
-      if(pid==='me')o.uid=au;
-      return o;
-    });
-    const diaryList=diaries.map(d=>{
-      const up=d.userPage||{},md=d.metadata||{};
-      return {id:d.id,pid:d.charId,date:d.date,text:up.text||'',mood:md.xsjMood,title:md.xsjTitle,images:(md.xsjImages||[]).map(uriOf),ts:d.timestamp||0,isArchived:d.isArchived,legacy:d};
-    });
-    tip('正在写入 API 配置…');
-    const api=metadata.apiConfig||{},emb=(metadata.memoryPalaceConfig||{}).embedding||{};
-    /* 从旧备份里找角色自带音色（克隆音色 ID / 模型 / 语速） */
-    const _vp=(()=>{let f=null;for(const c of characters){const v=c.voiceProfile;if(v&&v.voiceId){if(!f)f={v,c};if(c.chatVoiceEnabled){f={v,c};break}}}return f})();
-    const cfg={
-      base:api.baseUrl||'https://api.openai.com/v1',key:api.apiKey||'',model:api.model||'gpt-4o-mini',
-      secondaryBase:'',secondaryKey:'',secondaryModel:'',
-      temp:api.temperature!=null?api.temperature:0.8,maxTokens:api.maxTokens!=null?api.maxTokens:0,hist:30,stream:api.stream!==false,
-      memoryMode:'traditional',embeddingBase:emb.baseUrl||'',embeddingKey:emb.apiKey||'',embeddingModel:emb.model||'text-embedding-3-small',
-      memoryTopK:12,memoryMinScore:0.4,imageEnabled:false,
-      voiceEnabled:!!api.minimaxApiKey,voiceKey:api.minimaxApiKey||'',
-      voiceBase:(api.minimaxRegion==='domestic'?'https://api.minimaxi.com/v1':'https://api.minimax.io/v1'),
-      voiceModel:(_vp&&_vp.v.model)||'speech-02-turbo',
-      voiceId:(_vp&&_vp.v.voiceId)||'female-shaonv',
-      voiceSpeed:(_vp&&_vp.v.speed)||1,voiceVol:1,voicePitch:0,
-      voiceGroupId:api.minimaxGroupId||''
-    };
-    const apiPresetList=[];
-    {let pi=0;for(const x of apiPresetRaw){
-      const c=x.config||{};
-      const base=c.baseUrl||c.base||'',key=c.apiKey||c.key||'',model=c.model||'';
-      if(!base&&!key)continue;
-      pi++;
-      apiPresetList.push({id:'ap'+pi+'_'+Math.random().toString(36).slice(2,6),name:(x.name||('预设'+pi)).slice(0,24),base,key,model,temp:c.temperature!=null?c.temperature:0.8,hist:30,stream:c.stream!==false});
-    }}
-    const obj={
-      cfg,me:{name:'我',handle:'me',bio:'',avatar:''},
-      userProfiles:[{id:au,name:'我',handle:'me',bio:'',avatar:''}],
-      activeUserProfile:au,personas,chats,chatsByUser:{[au]:chats},memByUser:{[au]:{}},cc,worlds,
-      wbSeen:worlds.map(w=>w.id),posts,diaries:diaryList,
-      apiPresets:apiPresetList,imagePresets:[],secondaryPresets:[],stickers:stickerList,stickerGroups,
-      themes:[],fonts:[],fontPresets:[],fontActive:'sys',fontScale:100,npcs:[],ctcGroups:[],postDecorations:[],
-      desktop:{wallpaper:(metadata.theme&&metadata.theme.wallpaper)||'',icons:{},widgets:[],order:{}},
-      theme:(metadata.theme&&metadata.theme.darkMode)?'dark':'light',
-      last:metadata.lastActiveCharId||'',memo:'',memoImage:'',memoImageTitle:'备忘录图片',globalPrompt:''
-    };
-    let __totalMsg=0;for(const k in chats)__totalMsg+=chats[k].length;
-    tip('正在合并到本地数据（'+__totalMsg+' 条消息，不会覆盖你已有的聊天）…');
-    /* ===== 合并导入：保留本机已有内容，只补充备份里的新内容 ===== */
-    let __addP=0,__addM=0;
-    S.personas=S.personas||[];
-    {const seenP=new Set(S.personas.map(p=>p.id));for(const p of personas){const ex=S.personas.find(x=>x.id===p.id);if(ex){if(!ex.voice&&p.voice)ex.voice=p.voice;continue}seenP.add(p.id);S.personas.push(p);__addP++}}
-    /* 合并当前账号的聊天：按 时间+角色+内容 去重，保留导入后新发的消息 */
-    const _uid=S.activeUserProfile||au;
-    S.chatsByUser=S.chatsByUser||{};
-    const _cur=S.chatsByUser[_uid]||(S.chatsByUser[_uid]={});
-    for(const cid in chats){
-      const incoming=chats[cid]||[],local=_cur[cid]||(_cur[cid]=[]);
-      const keyOf=m=>m.greeting?('g|'+m.role+'|'+(m.content||'').slice(0,120)):((m.t||0)+'|'+m.role+'|'+(m.content||'').slice(0,60)+'|'+(m.image?'i':'')+(m.stk||'')+(m.audio?'a':''));
-      const keys=new Set(local.map(keyOf));
-      for(const m of incoming){const k=keyOf(m);if(keys.has(k))continue;keys.add(k);local.push(m);__addM++}
-      local.sort((a,b)=>(a.t||0)-(b.t||0));
-    }
-    S.chats=_cur;
-    /* 合并每个聊天的记忆与设置 */
-    S.cc=S.cc||{};
-    for(const pid in cc){const inc=cc[pid],cur2=S.cc[pid]||(S.cc[pid]={wb:[],stk:[],sys:'',css:''});
-      if(!cur2.wb||!cur2.wb.length)cur2.wb=inc.wb||[];
-      if(!cur2.stk||!cur2.stk.length)cur2.stk=inc.stk||[];
-      if(!cur2.sys)cur2.sys=inc.sys||'';
-      if(!cur2.css)cur2.css=inc.css||'';
-      const me2=cur2.memoryEntries=cur2.memoryEntries||[];
-      const memSeen=new Set(me2.map(x=>String(x.text||'').trim()));
-      for(const n of inc.memoryEntries||[]){const t=String(n.text||'').trim();if(!t||memSeen.has(t))continue;memSeen.add(t);me2.push(n)}
-      if(!cur2.traditionalMemory)cur2.traditionalMemory=inc.traditionalMemory||'';
-      if(!(cur2.traditionalMemories||[]).length)cur2.traditionalMemories=inc.traditionalMemories||[];
-    }
-    /* 合并世界书 / 表情包 / 预设 / 动态 / 日记，重复的跳过 */
-    const _mergeBy=(arr,incoming,keyOf)=>{arr=arr||[];const seen=new Set(arr.map(keyOf));for(const x of incoming||[]){const k=keyOf(x);if(seen.has(k))continue;seen.add(k);arr.push(x)}return arr};
-    S.worlds=_mergeBy(S.worlds,worlds,w=>w.id);
-    S.stickers=_mergeBy(S.stickers,stickerList,s=>(s.src||'').slice(0,200)||s.id);
-    S.stickerGroups=[...new Set([...(S.stickerGroups||['默认']),...stickerGroups])];
-    S.apiPresets=_mergeBy(S.apiPresets,apiPresetList,p=>[p.base,p.key,p.model,p.name].join('|'));
-    S.posts=_mergeBy(S.posts,posts,p=>p.id);
-    S.diaries=_mergeBy(S.diaries,diaryList,d=>d.id);
-    S.imagePresets=_mergeBy(S.imagePresets,obj.imagePresets||[],p=>p.id);
-    S.secondaryPresets=_mergeBy(S.secondaryPresets,obj.secondaryPresets||[],p=>p.id);
-    S.themes=_mergeBy(S.themes,obj.themes||[],p=>p.id);
-    S.fonts=_mergeBy(S.fonts,obj.fonts||[],p=>p.id);
-    S.npcs=_mergeBy(S.npcs,obj.npcs||[],p=>p.id);
-    S.ctcGroups=_mergeBy(S.ctcGroups,obj.ctcGroups||[],p=>p.id);
-    S.postDecorations=_mergeBy(S.postDecorations,obj.postDecorations||[],p=>p.id);
-    /* 只有本机还没配置时，才采用备份里的 API / 语音，绝不覆盖已有设置 */
-    {const c0=S.cfg;
-     if(!c0.key&&cfg.key)['base','key','model'].forEach(k=>{if(cfg[k]!==undefined)c0[k]=cfg[k]});
-     const _curVid=String(c0.voiceId||''),_newVid=String(cfg.voiceId||'');
-     const _adoptVoice=(!c0.voiceKey&&!!cfg.voiceKey)||(!!_newVid&&_newVid!=='female-shaonv'&&(!_curVid||_curVid==='female-shaonv'));
-     if(_adoptVoice)['voiceEnabled','voiceKey','voiceBase','voiceModel','voiceId','voiceSpeed','voiceGroupId'].forEach(k=>{if(cfg[k]!==undefined&&cfg[k]!=='')c0[k]=cfg[k]});
-     if(c0.temp==null)c0.temp=cfg.temp;
-     if(c0.maxTokens==null)c0.maxTokens=cfg.maxTokens}
-    const saved=await save();
-    if(box&&box.parentNode)box.parentNode.removeChild(box);
-    if(!saved)throw new Error('备份已读取，但写入本地数据库失败（可能是空间不足）');
-    toast('合并完成：新增 '+__addP+' 个联系人、'+__addM+' 条消息；原有聊天和新消息都已保留');
-    setTimeout(()=>location.reload(),900);
-  }catch(e){
-    if(box&&box.parentNode)box.parentNode.removeChild(box);
-    alert('导入旧版备份失败：'+((e&&e.message)||e));
-  }
-}
-(function(){
-  const btn=document.querySelector('#imp-legacy');
-  if(!btn)return;
-  btn.onclick=()=>{
-    const i=document.createElement('input');
-    i.type='file';i.accept='.zip,application/zip,application/x-zip-compressed';
-    i.onchange=()=>{const f=i.files&&i.files[0];if(f)importLegacyBackup(f);};
-    i.click();
-  };
-})();
 
 $$('[data-ic]').forEach(e=>e.innerHTML=ic(e.dataset.ic));
 $('#smile').innerHTML=ic('sm');$('#send').innerHTML=ic('up');
@@ -7798,7 +7404,7 @@ async function proSend(id){
     let rs=[];if(Array.isArray(data.messages))data.messages.forEach(x=>{const o=x&&typeof x==='object',nr=o&&x.narr?String(x.narr).trim():'',t=nr||String(o?(x.text||x.content||''):(x||'')).trim();if(t)rs.push({t,narr:!!nr,tr:o&&!nr?String(x.tr||x.translation||'').trim():''})});
     if(!rs.length){const t=String(data.reply||'').trim();if(t)rs=[{t,tr:''}]}
     if(!rs.length)return;for(const r of rs)if(r.narr)r.t=await narrCN(r.t);const batch=uid(),th=String(data.thought||'').trim(),base=Date.now(),_vo=vcOn(p.id)?vcParse(data.voice):null;
-    let _th=0,_ru=0;{const _flat=[];for(const r of rs){if(!r.narr){let _v=splitVoiceReply(r.t);if(!_v&&hasVoiceCue(r.t))_v=[{type:'voice',content:cleanVoiceText(r.t)||r.t}];if(_v){_v.forEach((s,si)=>_flat.push({t:s.content,narr:0,tr:si===0?r.tr:'',voice:s.type==='voice'}));continue}}_flat.push({t:r.t,narr:r.narr?1:0,tr:r.tr||'',voice:0})}let _bi=0;for(const r of _flat){const _idx=_bi++;if(r.voice){let _aud='simulated-voice';try{_aud=await makeVoice(r.t,id)}catch(_e){}h.push({role:'assistant',content:r.t,audio:_aud,t:base+_idx,pro:batch});continue}const f=!_th&&(_th=1);h.push({role:'assistant',content:r.t,...((!r.narr&&_rsn&&!_ru&&(_ru=1))?{reasoning:_rsn}:{}),...(r.narr?{narr:1}:{thought:f?th:'',...(f&&_vo?{voice:_vo}:{})}),t:base+_idx,pro:batch,...(r.tr?{tr:r.tr,trLang:cc.trTo||'简体中文'}:{})})}}
+    let _th=0,_ru=0;rs.forEach((r,i)=>h.push({role:'assistant',content:r.t,...((!r.narr&&_rsn&&!_ru&&(_ru=1))?{reasoning:_rsn}:{}),...(r.narr?{narr:1}:(()=>{const f=!_th&&(_th=1);return {thought:f?th:'',...(f&&_vo?{voice:_vo}:{})}})()),t:base+i,pro:batch,...(r.tr?{tr:r.tr,trLang:cc.trTo||'简体中文'}:{})}));
     save();if(stack[stack.length-1]==='chat'&&cur===id)draw();try{if(stack[stack.length-1]==='msgs')msgRender()}catch(_){}
     try{notifyMsg(id,{content:rs[0].t})}catch(_){}
   }catch(e){}finally{PRO.busy.delete(id)}
@@ -8156,7 +7762,7 @@ build=function(p,h){
 function modelPicker(o){
  const inp=Q('#'+o.input);if(!inp||inp.dataset.mp)return;inp.dataset.mp=1;
  const box=document.createElement('div');
- box.innerHTML='<button class="btn" type="button" style="white-space:nowrap;margin-top:8px">拉取模型列表</button><label style="margin-top:10px">可用模型（点击选择）</label><select><option value="">'+(o.fallback?'常用模型（点「拉取模型列表」可拉取最新）':'先点上面的「拉取模型列表」')+'</option></select><p class="note" style="margin-top:8px"></p>';
+ box.innerHTML='<button class="btn" type="button" style="white-space:nowrap;margin-top:8px">Fetch Models</button><label style="margin-top:10px">Available Models (tap to select)</label><select><option value="">'+(o.fallback?'常用模型（点「Fetch Models」可拉取最新）':'先点上面的 Fetch Models')+'</option></select><p class="note" style="margin-top:8px"></p>';
  inp.insertAdjacentElement('afterend',box);
  const btn=box.querySelector('button'),sel=box.querySelector('select'),out=box.querySelector('.note');
  const fill=(ids,note)=>{
@@ -8182,7 +7788,7 @@ function modelPicker(o){
   }catch(e){
    if(o.fallback)fill(o.fallback,'这个接口不支持拉取（'+e.message+'），已显示常用模型，也可以直接手填。');
    else out.textContent='拉取失败：'+e.message+'。请检查接口是否支持 GET /models、Key 和浏览器跨域（CORS）。';
-  }finally{btn.disabled=false;btn.textContent='拉取模型列表'}
+  }finally{btn.disabled=false;btn.textContent='Fetch Models'}
  };
 }
 modelPicker({input:'c-image-model',base:['c-image-base','c-base'],key:['c-image-key','c-key'],defBase:'https://api.openai.com/v1',re:/image|dall|flux|diffusion|sdxl|stable|imagen|midjourney|seedream|banana|nano/i,hitLabel:'疑似生图模型'});
@@ -8279,22 +7885,7 @@ const iffCtx=(s,un)=>{const a=s.paras.map(x=>x.by==='me'?'【'+un+'的行动】'
 const IF_STR='引语：（此刻角色心里浮现的一句文艺的话，像题记或短诗，12–28字，不加引号）\n好感：（角色此刻对「你」的好感度，0–100整数，要随剧情有升降）\n心跳：（角色此刻每分钟心率，整数；平静60–80，紧张或心动可到100–140）\n想做：（角色此刻最想对「你」做的事，30字内；可以是日常小事，也可以是暧昧、带欲望的念头，措辞含蓄克制、不写露骨描写；仅当设定里两人都是成年人时才可偏成人向）\n内心：（角色没说出口的其他想法，60–120字，第一人称）';
 function iffSt(b){b=String(b||'');const g=k=>{const m=b.match(new RegExp(k+'[:：]\\s*([^\\n]*)'));return m?m[1].trim():''},mi=b.match(/内心[:：]\s*([\s\S]*?)(?=\n(?:引语|好感|心跳|想做)[:：]|$)/),aff=parseInt(g('好感')),hr=parseInt(g('心跳')),o={q:g('引语').replace(/^[「“"]|[」”"]$/g,''),aff:isNaN(aff)?null:Math.max(0,Math.min(100,aff)),hr:isNaN(hr)?null:Math.max(30,Math.min(220,hr)),want:g('想做'),mind:mi?mi[1].trim():''};return(o.q||o.want||o.mind||o.aff!=null)?o:null}
 function iffParse(raw){raw=String(raw||'');const si=raw.indexOf('【状态】'),st=si>=0?iffSt(raw.slice(si+4)):null,m=(si>=0?raw.slice(0,si):raw).split('【选择】'),ch=(m[1]||'').split('\n').map(x=>x.replace(/^\s*(?:[0-9]+|[一二三四甲乙丙丁]|[A-Da-d])\s*[.、．)）:：]\s*/,'').trim()).filter(Boolean).slice(0,4);return{t:m[0].trim(),ch,st}}
-function iffPer(s,un,u){
- const who='「'+un+'」'+(u.bio?'（'+u.bio+'）':'')+(s.ur?'，在故事里是：'+s.ur:'');
- const per=s.per||'auto';
- if(per==='third')return '用第三人称写。'+who+'是故事主角，其他人物也用第三人称，对话用「」。\n';
- if(per==='first_he')return '用第一人称「我」写，叙述者是角色本身；用户'+who+'是「你」，其他人物用第三人称，对话用「」。\n';
- if(per==='first_you')return '用第一人称「我」写，叙述者是用户'+who+'；角色是「你」，其他人物用第三人称，对话用「」。\n';
- return '用第二人称写「你」——「你」就是用户'+who+'。其他人物用第三人称，对话用「」。\n';
-}
-function iffTone(s){
- const t=s.tone;
- if(t==='warm')return '整体基调：温馨治愈，克制、柔软、有余温。\n';
- if(t==='sweet')return '整体基调：甜，多写亲密与心动的细节，但不要腻。\n';
- if(t==='angst')return '整体基调：虐，保留遗憾、拉扯与痛感，不要强行圆满。\n';
- return '';
-}
-function iffBase(s,p,u,un,cn){return build(p,[...(S.chats[p.id]||[]).slice(-4),...s.paras.slice(-6).map(x=>({role:x.by==='me'?'user':'assistant',content:x.t}))],false,{noTr:true,wbIds:s.wb||undefined})[0].content+'\n\n【IF线·互动小说】这和日常聊天无关：只输出小说正文，不要JSON、markdown、心声、歌曲、标题、章节号。\n'+iffPer(s,un,u)+cn+(s.cr?'在故事里是：'+s.cr:'')+'，性格、口吻、价值观沿用你的人设，但在这个平行世界里两人的关系以下面设定为准，不提聊天世界里的关系。\n关系：'+s.rel+'\n背景：'+(s.bg||'（未写，请自行合理补全）')+iffTone(s)}
+function iffBase(s,p,u,un,cn){return build(p,[...(S.chats[p.id]||[]).slice(-4),...s.paras.slice(-6).map(x=>({role:x.by==='me'?'user':'assistant',content:x.t}))],false,{noTr:true,wbIds:s.wb||undefined})[0].content+'\n\n【IF线·互动小说】这和日常聊天无关：只输出小说正文，不要JSON、markdown、心声、歌曲、标题、章节号。\n用第二人称写「你」——「你」就是用户「'+un+'」'+(u.bio?'（'+u.bio+'）':'')+(s.ur?'，在故事里是：'+s.ur:'')+'。其他人物用第三人称，对话用「」。\n'+cn+(s.cr?'在故事里是：'+s.cr:'')+'，性格、口吻、价值观沿用你的人设，但在这个平行世界里两人的关系以下面设定为准，不提聊天世界里的关系。\n关系：'+s.rel+'\n背景：'+(s.bg||'（未写，请自行合理补全）')}
 async function iffGen(s,watch){
  if(IFQ.busy)return;if(!S.cfg.key){IFQ.err='还没填 API Key';iffDraw();return toast('请先在设置里填写 API Key')}
  const p=P(s.cid);if(!p)return toast('这个角色已被删除');
@@ -8350,7 +7941,7 @@ function iffDraw(){
  }else if(IFQ.view==='new'){
   const f=IFQ.f;if(!f.uid||!us.some(x=>x.id===f.uid))f.uid=IFQ.uid;
   const ps=S.personas.filter(p=>!p.blocked&&p.boundUser===f.uid),fs=iffD().folders.filter(x=>x.uid===f.uid);if(!ps.some(p=>p.id===f.cid))f.cid=(ps[0]||{}).id||'';
-  h=`<div class="iff"><div class="iff-nav"><button class="tx" data-a="create" type="button">开始</button></div><div class="iff-hd"><div><h1 data-a="home">新故事</h1><small>填好设定，剧情由你来推</small></div></div><div class="iff-form"><label>标题（自己定）</label><input id="iff-ti" value="${esc(f.ti||'')}" placeholder="如：雨夜便利店"><label>用户</label><select id="iff-u">${us.map(x=>`<option value="${x.id}"${x.id===f.uid?' selected':''}>${esc(x.name||'未命名')}</option>`).join('')}</select><label>角色（该用户绑定的）</label>${ps.length?`<select id="iff-c">${ps.map(p=>`<option value="${p.id}"${p.id===f.cid?' selected':''}>${esc(p.name||'未命名')}</option>`).join('')}</select>`:'<div class="iff-note">这个用户还没有绑定角色，请先在联系人设定里绑定</div>'}<label>基调</label><div class="iff-chips">${[['any','随它'],['warm','温馨'],['sweet','甜'],['angst','虐']].map(([v,l])=>`<button type="button" class="iff-ch2${(f.tone||'any')===v?' on':''}" data-a="tone" data-v="${v}">${l}</button>`).join('')}</div><label>人称</label><div class="iff-chips">${[['auto','随梗'],['third','第三人称'],['first_he','第一人称·他'],['first_you','第一人称·你']].map(([v,l])=>`<button type="button" class="iff-ch2${(f.per||'auto')===v?' on':''}" data-a="per" data-v="${v}">${l}</button>`).join('')}</div><label>归入档案夹</label><select id="iff-f"><option value="">不归档</option>${fs.map(x=>`<option value="${x.id}"${x.id===f.fid?' selected':''}>${esc(x.name)}</option>`).join('')}</select><label>关系线</label><input id="iff-rel" value="${esc(f.rel||'')}" placeholder="自己填，如：店长与常客 / 失散多年的兄妹"><div class="iff-chips">${IF_RELS.map(r=>`<button type="button" data-a="chip" data-v="${esc(r)}">${esc(r)}</button>`).join('')}</div><label>你在故事里是（可留空）</label><input id="iff-ur" value="${esc(f.ur||'')}" placeholder="如：新来的实习生"><label>TA 在故事里是（可留空）</label><input id="iff-cr" value="${esc(f.cr||'')}" placeholder="如：脾气古怪的店长"><label>背景设定</label><textarea id="iff-bg" rows="5" placeholder="时代、地点、两人的过去、各自的处境……">${esc(f.bg||'')}</textarea><label>开篇方向（可留空）</label><input id="iff-dir" value="${esc(f.dir||'')}" placeholder="如：从一个雨天的重逢写起"><label>每段大约多少字（80–3000，默认 300）</label><input id="iff-len" type="number" inputmode="numeric" min="80" max="3000" value="${esc(f.len||'')}" placeholder="300"><label>世界书</label><button class="iff-wbr" type="button" data-a="wbp" data-t="f"><span>用世界书 APP 里的世界书</span><b id="iff-wbt">${iffWbLabel(f)}</b></button></div></div>`;
+  h=`<div class="iff"><div class="iff-nav"><button class="tx" data-a="create" type="button">开始</button></div><div class="iff-hd"><div><h1 data-a="home">新故事</h1><small>填好设定，剧情由你来推</small></div></div><div class="iff-form"><label>标题（自己定）</label><input id="iff-ti" value="${esc(f.ti||'')}" placeholder="如：雨夜便利店"><label>用户</label><select id="iff-u">${us.map(x=>`<option value="${x.id}"${x.id===f.uid?' selected':''}>${esc(x.name||'未命名')}</option>`).join('')}</select><label>角色（该用户绑定的）</label>${ps.length?`<select id="iff-c">${ps.map(p=>`<option value="${p.id}"${p.id===f.cid?' selected':''}>${esc(p.name||'未命名')}</option>`).join('')}</select>`:'<div class="iff-note">这个用户还没有绑定角色，请先在联系人设定里绑定</div>'}<label>归入档案夹</label><select id="iff-f"><option value="">不归档</option>${fs.map(x=>`<option value="${x.id}"${x.id===f.fid?' selected':''}>${esc(x.name)}</option>`).join('')}</select><label>关系线</label><input id="iff-rel" value="${esc(f.rel||'')}" placeholder="自己填，如：店长与常客 / 失散多年的兄妹"><div class="iff-chips">${IF_RELS.map(r=>`<button type="button" data-a="chip" data-v="${esc(r)}">${esc(r)}</button>`).join('')}</div><label>你在故事里是（可留空）</label><input id="iff-ur" value="${esc(f.ur||'')}" placeholder="如：新来的实习生"><label>TA 在故事里是（可留空）</label><input id="iff-cr" value="${esc(f.cr||'')}" placeholder="如：脾气古怪的店长"><label>背景设定</label><textarea id="iff-bg" rows="5" placeholder="时代、地点、两人的过去、各自的处境……">${esc(f.bg||'')}</textarea><label>开篇方向（可留空）</label><input id="iff-dir" value="${esc(f.dir||'')}" placeholder="如：从一个雨天的重逢写起"><label>每段大约多少字（80–3000，默认 300）</label><input id="iff-len" type="number" inputmode="numeric" min="80" max="3000" value="${esc(f.len||'')}" placeholder="300"><label>世界书</label><button class="iff-wbr" type="button" data-a="wbp" data-t="f"><span>用世界书 APP 里的世界书</span><b id="iff-wbt">${iffWbLabel(f)}</b></button></div></div>`;
  }else if(IFQ.view==='set'){
   const s=iffCur();if(!s){IFQ.view='home';return iffDraw()}
   h=`<div class="iff"><div class="iff-nav"><button class="tx" data-a="sset" type="button">保存</button></div><div class="iff-hd"><div><h1 data-a="read">故事设定</h1><small>点标题返回，不保存；改完之后每一段都按新设定写</small></div></div><div class="iff-form"><label>标题</label><input id="iff-sti" value="${esc(s.title)}"><label>关系线</label><input id="iff-srel" value="${esc(s.rel)}"><label>你在故事里是</label><input id="iff-sur" value="${esc(s.ur||'')}" placeholder="留空则不设定"><label>TA 在故事里是</label><input id="iff-scr" value="${esc(s.cr||'')}" placeholder="留空则不设定"><label>背景设定</label><textarea id="iff-sbg" rows="9">${esc(s.bg||'')}</textarea><label>开篇方向（只在重新生成开篇时用）</label><input id="iff-sdir" value="${esc(s.dir||'')}"><label>每段大约多少字（80–3000）</label><input id="iff-slen" type="number" inputmode="numeric" value="${iffLen(s)}"><label>世界书</label><button class="iff-wbr" type="button" data-a="wbp" data-t="s"><span>用世界书 APP 里的世界书</span><b id="iff-wbt">${iffWbLabel(s)}</b></button></div></div>`;
@@ -8383,10 +7974,8 @@ function iffRender(){
    else if(a==='wbp'){const tg=b.dataset.t==='s'?iffCur():IFQ.f;if(tg)iffWb(tg)}
    else if(a==='open'){IFQ.id=b.dataset.id;IFQ.err='';IFQ.view='read';iffDraw();root.scrollTop=0}
    else if(a==='chip'){const i=$('#iff-rel');if(i){i.value=b.dataset.v;IFQ.f.rel=i.value}}
-   else if(a==='tone'){IFQ.f.tone=b.dataset.v;iffDraw()}
-   else if(a==='per'){IFQ.f.per=b.dataset.v;iffDraw()}
    else if(a==='create'){const f=IFQ.f,p=P(f.cid);if(!p||p.boundUser!==f.uid)return toast('请选择该用户绑定的角色');if(!(f.rel||'').trim())return toast('先填一个关系线');
-    const un=iffU(f.uid).name||'我',s={id:uid(),uid:f.uid,cid:f.cid,fid:f.fid||'',rel:f.rel.trim(),bg:(f.bg||'').trim(),ur:(f.ur||'').trim(),cr:(f.cr||'').trim(),dir:(f.dir||'').trim(),len:iffLen({len:f.len}),tone:f.tone||'any',per:f.per||'auto',wb:f.wb,title:(f.ti||'').trim().slice(0,40)||f.rel.trim()+'：'+(p.name||'')+' × '+un,paras:[],created:Date.now(),upd:Date.now()};
+    const un=iffU(f.uid).name||'我',s={id:uid(),uid:f.uid,cid:f.cid,fid:f.fid||'',rel:f.rel.trim(),bg:(f.bg||'').trim(),ur:(f.ur||'').trim(),cr:(f.cr||'').trim(),dir:(f.dir||'').trim(),len:iffLen({len:f.len}),wb:f.wb,title:(f.ti||'').trim().slice(0,40)||f.rel.trim()+'：'+(p.name||'')+' × '+un,paras:[],created:Date.now(),upd:Date.now()};
     D.stories.push(s);save();IFQ.uid=f.uid;IFQ.id=s.id;IFQ.view='read';IFQ.f={};iffGen(s)}
    else{const s=iffCur();if(!s)return;
     const inp=$('#iff-in'),tx=inp?inp.value.trim():'',mv=v=>{s.fid=v;save();iffDraw();toast(v?'已归档':'已移出档案夹')};
@@ -9131,7 +8720,7 @@ function pzMount(sel,spec){
  draw();
 }
 const pzApi={list:()=>S.apiPresets,sub:p=>(p.model||'未设置模型')+' · '+hostOf(p.base),active:p=>S.cfg.base===p.base&&S.cfg.model===p.model&&S.cfg.key===p.key,
- apply:p=>{['base','key','model','hist','stream'].forEach(k=>{const e=$('#c-'+k);if(k==='stream'){if(e)e.checked=!!p[k]}else if(e)e.value=p[k]??'';S.cfg[k]=p[k]});save()},
+ apply:p=>{['base','key','model','temp','hist','stream'].forEach(k=>{const e=$('#c-'+k);if(k==='stream'){if(e)e.checked=!!p[k]}else if(e)e.value=p[k]??'';S.cfg[k]=p[k]});save()},
  capture:()=>({base:$('#c-base').value.trim(),key:$('#c-key').value,model:$('#c-model').value.trim(),temp:Number($('#c-temp').value||.8),hist:Number($('#c-hist').value||30),stream:$('#c-stream').checked}),
  add:p=>S.apiPresets.push(p),remove:p=>{S.apiPresets=S.apiPresets.filter(x=>x.id!==p.id)}};
 const pzSec={list:()=>S.secondaryPresets,sub:p=>(p.model||'沿用主模型')+' · '+hostOf(p.base||S.cfg.base),active:p=>(S.cfg.secondaryBase||'')===(p.base||'')&&(S.cfg.secondaryModel||'')===(p.model||'')&&(S.cfg.secondaryKey||'')===(p.key||''),
@@ -14047,31 +13636,6 @@ box-shadow:inset 0 0 0 1px rgba(255,255,255,.65),inset 0 1px 0 rgba(255,255,255,
 .xr-lb{position:fixed;inset:0;z-index:10060;background:rgba(0,0,0,.88);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px;box-sizing:border-box}
 .xr-lb img{max-width:100%;max-height:82%;object-fit:contain;border-radius:6px}
 .xr-lb span{color:#fff;font-size:13px;opacity:.75}
-
-/* ==== IF线 · 极简主题（覆盖） ==== */
-.iff{background:var(--bg);color:var(--ink)}
-.iff .iff-hd{padding:4px 20px 8px;border:0}
-.iff .iff-hd h1{font-family:-apple-system,"Songti SC","Noto Serif SC",serif;font-size:20px;font-weight:500;letter-spacing:.08em;text-align:center}
-.iff .iff-hd small{display:none}
-.iff .iff-hd h1[data-back]::before{content:'\2039';color:var(--sub);margin-right:8px;font-size:22px}
-.iff .iff-nav{display:flex;justify-content:flex-end;padding:10px 18px 0}
-.iff .iff-nav .tx{font-size:14px;letter-spacing:.14em;color:var(--ink);background:none;border:0}
-.iff .iff-form label{font-size:12px;letter-spacing:.14em;color:var(--sub);margin:24px 0 8px;font-weight:400;display:block}
-.iff .iff-form input,.iff .iff-form select,.iff .iff-form textarea{border:0;border-bottom:1px solid rgba(128,128,128,.22);border-radius:0;background:transparent;padding:10px 2px;font-size:16px;color:var(--ink);width:100%}
-.iff .iff-form textarea{border:1px solid rgba(128,128,128,.18);border-radius:14px;padding:14px;min-height:190px;line-height:2;font-size:16px}
-.iff .iff-chips{display:flex;gap:22px;flex-wrap:wrap;margin-top:2px}
-.iff .iff-chips button{border:0;background:none;padding:4px 0 3px;font-size:15px;color:var(--sub);border-bottom:1.5px solid transparent;line-height:1.2}
-.iff .iff-chips button.iff-ch2.on{color:var(--ink);border-bottom-color:var(--ink);font-weight:500}
-.iff .iff-btn{border-radius:16px;height:50px;font-weight:400;letter-spacing:.32em;font-size:15px;background:rgba(128,128,128,.55);color:#fff}
-.iff .iff-card{background:transparent;border:0;border-bottom:1px solid rgba(128,128,128,.10);border-radius:0;padding:22px 0}
-.iff .iff-chd{color:var(--sub);font-size:10.5px;letter-spacing:.2em;text-transform:uppercase}
-.iff .iff-cb.iff-tx{font-family:-apple-system,"Songti SC","Noto Serif SC",serif;font-size:16.5px;line-height:2.1;color:var(--ink);letter-spacing:.01em}
-.iff .iff-info{border:0;color:var(--sub);font-size:11px;letter-spacing:.08em}
-.iff .iff-tabs button{border:0;background:none;color:var(--sub)}
-.iff .iff-tabs button.on{color:var(--ink);border-bottom:1.5px solid var(--ink)}
-/* 返回按钮更醒目 */
-.view>.bar>.bk[data-back]{display:inline-flex;align-items:center;justify-content:center;min-width:38px;height:38px;border-radius:12px;background:rgba(128,128,128,.14);font-size:24px;padding:0 6px 3px;margin-right:2px}
-#rp-float-back{position:fixed;left:12px;top:calc(env(safe-area-inset-top,0px) + 50px);z-index:9;width:44px;height:44px;border-radius:22px;border:0;background:rgba(0,0,0,.55);color:#fff;font-size:27px;line-height:1;display:flex;align-items:center;justify-content:center;padding:0 4px 4px;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:0 4px 14px rgba(0,0,0,.25)}
 </style>
 </body>
 </html>
