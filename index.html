@@ -8130,7 +8130,7 @@ function mcpProxyPanelHTML() {
 const SB_CHUNK = 300000;          // 每片字符数（抗请求体上限）
 const SB_DEBOUNCE = 12000;        // 本地写入后多久静默同步
 function sbCfg() {
-  S.cfg.sb = Object.assign({ url: '', key: '', on: false, device: '', lastAt: 0, lastBytes: 0, lastErr: '' }, S.cfg.sb || {});
+  S.cfg.sb = Object.assign({ url: '', key: '', proxy: '', on: false, device: '', lastAt: 0, lastBytes: 0, lastErr: '' }, S.cfg.sb || {});
   const c = S.cfg.sb;
   if (!c.device) {
     try {
@@ -8155,6 +8155,8 @@ function sbHeaders(c, extra) {
   }, extra || {});
 }
 function sbUrl(c, table, query) {
+  const q = query ? '&' + query : '';
+  if (c.proxy) return String(c.proxy).replace(/\/+$/, '') + '/api/sb?path=/rest/v1/' + table + q;
   return String(c.url || '').replace(/\/+$/, '') + '/rest/v1/' + table + (query ? '?' + query : '');
 }
 function sbPayloadString() {
@@ -8169,7 +8171,7 @@ function sbPayloadString() {
 async function sbPushNow() {
   const c = sbCfg();
   if (!c.on) return { ok: false, skipped: true };
-  if (!c.url || !c.key) throw new Error('请先填写 Supabase URL 和 anon key');
+  if ((!c.url && !c.proxy) || !c.key) throw new Error('请先填写 Supabase URL 和 anon key（或用代理地址）');
   const full = sbPayloadString();
   const chunks = [];
   for (let i = 0; i < full.length; i += SB_CHUNK) chunks.push(full.slice(i, i + SB_CHUNK));
@@ -8213,7 +8215,7 @@ async function sbPushNow() {
 }
 async function sbPullNow() {
   const c = sbCfg();
-  if (!c.url || !c.key || !c.device) throw new Error('请先填写 Supabase URL、anon key，并先生成设备密钥');
+  if ((!c.url && !c.proxy) || !c.key || !c.device) throw new Error('请先填写 Supabase URL、anon key，并先生成设备密钥');
   const mr = await fetch(sbUrl(c, 'xsj_state', 'select=chunks,bytes,updated_at&device=eq.' + encodeURIComponent(c.device)), { headers: sbHeaders(c) });
   if (!mr.ok) throw new Error('读取云端清单失败 HTTP ' + mr.status);
   const m = (await mr.json())[0];
@@ -8274,6 +8276,7 @@ window.__sbSchedule = sbSchedule;
       '<div id="sb-box" style="margin-top:16px;padding-top:14px;border-top:1px solid var(--line)">'
       + '<div class="cap" style="margin-top:0">云同步（Supabase）</div>'
       + '<label class="chk"><input type="checkbox" id="sb-on" ' + (c.on ? 'checked' : '') + '>开启后台静默同步（本地优先，联网时补传）</label>'
+      + '<input id="sb-proxy" placeholder="可选：代理地址 https://xxx.vercel.app（连不上 supabase 时填这个）" value="' + esc(c.proxy) + '" autocomplete="off" autocapitalize="off">'
       + '<input id="sb-url" placeholder="项目 URL：https://xxxx.supabase.co" value="' + esc(c.url) + '" autocomplete="off" autocapitalize="off">'
       + '<input id="sb-key" type="password" placeholder="anon public key（eyJ… 开头）" value="' + esc(c.key) + '" autocomplete="off">'
       + '<input id="sb-dev" placeholder="设备密钥（自动生成，换设备想共用就填同一个）" value="' + esc(c.device) + '" autocomplete="off">'
@@ -8283,8 +8286,9 @@ window.__sbSchedule = sbSchedule;
     const out = (t) => { const el = document.querySelector('#sb-out'); if (el) el.textContent = t };
     const readCfg = () => {
       const g = (id) => String((document.querySelector(id) || {}).value || '').trim();
-      Object.assign(c, { on: !!document.querySelector('#sb-on').checked, url: g('#sb-url'), key: g('#sb-key'), device: g('#sb-dev') || c.device });
+      Object.assign(c, { on: !!document.querySelector('#sb-on').checked, proxy: g('#sb-proxy'), url: g('#sb-url'), key: g('#sb-key'), device: g('#sb-dev') || c.device });
       c.url = c.url.replace(/\/+$/, '');
+      c.proxy = String(c.proxy || '').replace(/\/+$/, '');
       save();
     };
     const sb = document.querySelector('#sb-save'); if (sb) sb.onclick = () => { readCfg(); out('已保存' + (c.device ? '，设备密钥：' + c.device : '')) };
