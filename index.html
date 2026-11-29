@@ -128,9 +128,18 @@ async function makeVoice(text,pid){
  const c=S.cfg||{};if(!c.voiceEnabled)return 'simulated-voice';if(!c.voiceKey)throw new Error('请先到设置 → 语音接入（MiniMax）填写 API Key');
  let pv=null;try{const _p=pid?P(pid):null;if(_p&&_p.voice&&_p.voice.voiceId)pv=_p.voice}catch(_){}
  const _model=(pv&&pv.model)||c.voiceModel||'speech-02-turbo',_vid=(pv&&pv.voiceId)||c.voiceId||'female-shaonv',_spd=(pv&&pv.speed)||c.voiceSpeed;
- let base=(c.voiceBase||'https://api.minimax.io/v1').replace(/\/+$/,'');let url=base+'/t2a_v2';if(c.voiceGroupId)url+='?GroupId='+encodeURIComponent(c.voiceGroupId);
+ const _b0=(c.voiceBase||'https://api.minimax.io/v1').replace(/\/+$/,''),_alt=/minimaxi\.com/i.test(_b0)?'https://api.minimax.io/v1':'https://api.minimaxi.com/v1',_bases=[_b0];if(_alt!==_b0)_bases.push(_alt);
  const body={model:_model,text:String(text).slice(0,10000),stream:false,voice_setting:{voice_id:_vid,speed:Number(_spd)||1,vol:c.voiceVol==null?1:Number(c.voiceVol),pitch:Number(c.voicePitch)||0},audio_setting:{sample_rate:32000,bitrate:128000,format:'mp3',channel:1}};
- const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+c.voiceKey},body:JSON.stringify(body)});if(!res.ok)throw new Error('HTTP '+res.status+'；请检查 API 地址、Key、Group ID 和 CORS');const j=await res.json();if(j.base_resp&&j.base_resp.status_code&&j.base_resp.status_code!==0)throw new Error(j.base_resp.status_msg||('MiniMax 错误 '+j.base_resp.status_code));let hex=j.data&&j.data.audio;if(!hex)throw new Error('接口没有返回 data.audio 音频数据');const bytes=new Uint8Array(hex.length/2);for(let i=0;i<bytes.length;i++)bytes[i]=parseInt(hex.substr(i*2,2),16);const blob=new Blob([bytes],{type:'audio/mpeg'});return await new Promise((resolve,reject)=>{const rd=new FileReader();rd.onload=()=>resolve(rd.result);rd.onerror=()=>reject(new Error('音频读取失败'));rd.readAsDataURL(blob)});
+ let j=null,_lastErr=null;
+ for(const _base of _bases){
+  const url=_base+'/t2a_v2'+(c.voiceGroupId?'?GroupId='+encodeURIComponent(c.voiceGroupId):'');let res;
+  try{res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+c.voiceKey},body:JSON.stringify(body)})}catch(e){_lastErr=new Error('网络错误：'+((e&&e.message)||e));continue}
+  if(!res.ok){_lastErr=new Error('HTTP '+res.status+'；请检查 API 地址、Key、Group ID 和 CORS');continue}
+  try{j=await res.json()}catch(e){_lastErr=new Error('接口返回的不是 JSON');continue}
+  if(j.base_resp&&j.base_resp.status_code&&j.base_resp.status_code!==0){_lastErr=new Error((j.base_resp.status_msg||('MiniMax 错误 '+j.base_resp.status_code))+'（'+_base+'）');j=null;continue}
+  _lastErr=null;break;
+ }
+ if(_lastErr)throw _lastErr;let hex=j&&j.data&&j.data.audio;if(!hex)throw new Error('接口没有返回 data.audio 音频数据');const bytes=new Uint8Array(hex.length/2);for(let i=0;i<bytes.length;i++)bytes[i]=parseInt(hex.substr(i*2,2),16);const blob=new Blob([bytes],{type:'audio/mpeg'});return await new Promise((resolve,reject)=>{const rd=new FileReader();rd.onload=()=>resolve(rd.result);rd.onerror=()=>reject(new Error('音频读取失败'));rd.readAsDataURL(blob)});
 }
 function playVoice(src,transcript=''){if(src==='simulated-voice'){if('speechSynthesis' in window){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(transcript||'这是一条模拟语音消息');u.lang='zh-CN';speechSynthesis.speak(u)}catch(e){toast('当前浏览器无法播放模拟语音')}}else toast('这是一条模拟语音消息：'+(transcript||''));return}try{const a=new Audio(src);a.play().catch(()=>toast('浏览器未允许自动播放，请再点一次语音按钮'))}catch(e){toast('无法播放这条语音')}}
 /* chat */
@@ -6180,9 +6189,18 @@ async function makeVoice(text,pid){
  const c=S.cfg||{};if(!c.voiceEnabled)return 'simulated-voice';if(!c.voiceKey)throw new Error('请先到设置 → 语音接入（MiniMax）填写 API Key');
  let pv=null;try{const _p=pid?P(pid):null;if(_p&&_p.voice&&_p.voice.voiceId)pv=_p.voice}catch(_){}
  const _model=(pv&&pv.model)||c.voiceModel||'speech-02-turbo',_vid=(pv&&pv.voiceId)||c.voiceId||'female-shaonv',_spd=(pv&&pv.speed)||c.voiceSpeed;
- let base=(c.voiceBase||'https://api.minimax.io/v1').replace(/\/+$/,'');let url=base+'/t2a_v2';if(c.voiceGroupId)url+='?GroupId='+encodeURIComponent(c.voiceGroupId);
+ const _b0=(c.voiceBase||'https://api.minimax.io/v1').replace(/\/+$/,''),_alt=/minimaxi\.com/i.test(_b0)?'https://api.minimax.io/v1':'https://api.minimaxi.com/v1',_bases=[_b0];if(_alt!==_b0)_bases.push(_alt);
  const body={model:_model,text:String(text).slice(0,10000),stream:false,voice_setting:{voice_id:_vid,speed:Number(_spd)||1,vol:c.voiceVol==null?1:Number(c.voiceVol),pitch:Number(c.voicePitch)||0},audio_setting:{sample_rate:32000,bitrate:128000,format:'mp3',channel:1}};
- const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+c.voiceKey},body:JSON.stringify(body)});if(!res.ok)throw new Error('HTTP '+res.status+'；请检查 API 地址、Key、Group ID 和 CORS');const j=await res.json();if(j.base_resp&&j.base_resp.status_code&&j.base_resp.status_code!==0)throw new Error(j.base_resp.status_msg||('MiniMax 错误 '+j.base_resp.status_code));let hex=j.data&&j.data.audio;if(!hex)throw new Error('接口没有返回 data.audio 音频数据');const bytes=new Uint8Array(hex.length/2);for(let i=0;i<bytes.length;i++)bytes[i]=parseInt(hex.substr(i*2,2),16);const blob=new Blob([bytes],{type:'audio/mpeg'});return await new Promise((resolve,reject)=>{const rd=new FileReader();rd.onload=()=>resolve(rd.result);rd.onerror=()=>reject(new Error('音频读取失败'));rd.readAsDataURL(blob)});
+ let j=null,_lastErr=null;
+ for(const _base of _bases){
+  const url=_base+'/t2a_v2'+(c.voiceGroupId?'?GroupId='+encodeURIComponent(c.voiceGroupId):'');let res;
+  try{res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+c.voiceKey},body:JSON.stringify(body)})}catch(e){_lastErr=new Error('网络错误：'+((e&&e.message)||e));continue}
+  if(!res.ok){_lastErr=new Error('HTTP '+res.status+'；请检查 API 地址、Key、Group ID 和 CORS');continue}
+  try{j=await res.json()}catch(e){_lastErr=new Error('接口返回的不是 JSON');continue}
+  if(j.base_resp&&j.base_resp.status_code&&j.base_resp.status_code!==0){_lastErr=new Error((j.base_resp.status_msg||('MiniMax 错误 '+j.base_resp.status_code))+'（'+_base+'）');j=null;continue}
+  _lastErr=null;break;
+ }
+ if(_lastErr)throw _lastErr;let hex=j&&j.data&&j.data.audio;if(!hex)throw new Error('接口没有返回 data.audio 音频数据');const bytes=new Uint8Array(hex.length/2);for(let i=0;i<bytes.length;i++)bytes[i]=parseInt(hex.substr(i*2,2),16);const blob=new Blob([bytes],{type:'audio/mpeg'});return await new Promise((resolve,reject)=>{const rd=new FileReader();rd.onload=()=>resolve(rd.result);rd.onerror=()=>reject(new Error('音频读取失败'));rd.readAsDataURL(blob)});
 }
 function playVoice(src,transcript=''){if(src==='simulated-voice'){if('speechSynthesis' in window){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(transcript||'这是一条模拟语音消息');u.lang='zh-CN';speechSynthesis.speak(u)}catch(e){toast('当前浏览器无法播放模拟语音')}}else toast('这是一条模拟语音消息：'+(transcript||''));return}try{const a=new Audio(src);a.play().catch(()=>toast('浏览器未允许自动播放，请再点一次语音按钮'))}catch(e){toast('无法播放这条语音')}}
 /* chat */
