@@ -5600,21 +5600,21 @@ function chooseStickerFiles(folder,where,grp){
 async function importStickerFiles(files,where,grp){
  const imgs=files.filter(f=>f.type.startsWith('image/')||/\.(png|jpe?g|webp|gif|bmp|avif|heic|heif)$/i.test(f.name));
  if(!imgs.length)return toast('没有识别到图片文件，请确认选择的是图片而不是文档或压缩包');
- let added=0,failed=[];const group=grp||(S.stickerGroups||['默认'])[0]||'默认';
+ let added=0,failed=[],skipped=0;const group=grp||(S.stickerGroups||['默认'])[0]||'默认';const seenNames=new Set((S.stickers||[]).filter(s=>(s.group||'默认')===group).map(s=>String(s.name||'').toLowerCase()+'|'+group));
  for(const f of imgs){
    try{
      let src=await new Promise((resolve,reject)=>{const rd=new FileReader();rd.onload=()=>resolve(rd.result);rd.onerror=()=>reject(new Error('读取失败'));rd.readAsDataURL(f)});
      if(!/\.(gif)$/i.test(f.name)){
        src=await new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>{try{const k=Math.min(1,160/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.width*k));c.height=Math.max(1,Math.round(im.height*k));const ctx=c.getContext('2d');ctx.drawImage(im,0,0,c.width,c.height);resolve(c.toDataURL('image/jpeg',.38))}catch(e){resolve(src)}};im.onerror=()=>reject(new Error('浏览器无法解码该图片格式，HEIC 可先转换为 JPG'));im.src=src});
      }
-     const description=await askText('设置表情包描述词：'+f.name,'输入描述词（可留空）');
-     if(description===null)continue;
-     S.stickers.push({id:uid(),name:f.name.replace(/\.[^.]+$/,'')||'表情',description:description.trim(),src,group});added++;
+     const baseName=String(f.name||'').replace(/\.[^.]+$/,'').replace(/^[0-9a-f]{16,}[._-]?/i,'').replace(/[._-]+/g,' ').trim().slice(0,20)||'表情';const _key=(baseName+'|'+group).toLowerCase();
+     if(seenNames.has(_key)){skipped++;continue}seenNames.add(_key);
+     S.stickers.push({id:uid(),name:baseName,description:baseName==='表情'?'':baseName,src,group});added++;
    }catch(e){failed.push(f.name+': '+e.message)}
  }
  save();
  if(where==='profile')renderStickerManager('profile');else if(where==='chat')rSP();else rProfileStickers();
- if(added)toast('已导入 '+added+' 张表情包');
+ if(added)toast('已导入 '+added+' 张表情包'+(skipped?('，跳过 '+skipped+' 张重名'):''));
  if(failed.length)toast('部分内容未能导入：'+failed.slice(0,3).join('；'));
  if(!added&&!failed.length)toast('没有导入图片');
 }
