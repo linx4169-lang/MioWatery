@@ -3063,7 +3063,7 @@ setTimeout(function(){finish(false)},7600);
 <section class="view" id="v-desktopcustom"><div class="bar"><button class="bk" data-back>‹</button><h2>桌面自定义美化</h2></div><div class="body" id="desktop-customizer"></div></section>
 <section class="view" id="v-rolephones"><div class="bar"><button class="bk" data-back>‹</button><h2 id="rp-title">iPhone</h2><span id="rp-actions"></span></div><div class="body" id="rp-body"></div></section>
 <section class="view" id="v-diary"><div class="bar"><button class="bk" data-back>‹</button><h2>日记</h2><button class="ib2" id="dy-gear" data-ic="mn" aria-label="日记设置" style="margin-left:auto"></button></div><div class="body dy" id="diary-body"></div></section>
-<section class="view" id="v-stickers"><div class="bar"><button class="bk" data-back>‹</button><h2>表情包管理</h2><label id="profile-sticker-add" style="position:relative;display:inline-flex;align-items:center;overflow:hidden;cursor:pointer">上传<input type="file" multiple data-sticker-file="images" style="position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer"></label></div><div class="body"><p class="note">支持从手机文件中选择多张图片；导入时可填写每张图片的描述词。</p><div id="profile-sticker-list"></div></div></section>
+<section class="view" id="v-stickers"><div class="bar"><button class="bk" data-back>‹</button><h2>表情包管理</h2><label id="profile-sticker-doc" style="position:relative;display:inline-flex;align-items:center;overflow:hidden;cursor:pointer;margin-right:6px">导入文档<input type="file" accept=".doc,.docx,.txt,.md,.markdown" data-sticker-doc="1" style="position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer"></label><label id="profile-sticker-add" style="position:relative;display:inline-flex;align-items:center;overflow:hidden;cursor:pointer">上传<input type="file" multiple data-sticker-file="images" style="position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer"></label></div><div class="body"><p class="note">支持从手机文件中选择多张图片；导入时可填写每张图片的描述词。</p><div id="profile-sticker-list"></div></div></section>
 
 <section class="view" id="v-chat">
   <div class="bar"><button class="bk" data-back>‹</button><h2 id="ctitle"></h2><button class="ib2" id="csr" data-ic="se"></button><button class="ib2" id="cmn" data-ic="mn"></button></div>
@@ -5599,7 +5599,9 @@ function chooseStickerFiles(folder,where,grp){
 } 
 async function importStickerFiles(files,where,grp){
  const imgs=files.filter(f=>f.type.startsWith('image/')||/\.(png|jpe?g|webp|gif|bmp|avif|heic|heif)$/i.test(f.name));
- if(!imgs.length)return toast('没有识别到图片文件，请确认选择的是图片而不是文档或压缩包');
+ const docs=(files||[]).filter(f=>/\.(docx?|txt|md|markdown)$/i.test(f.name||''));
+ for(const d of docs){try{await importStickerDoc(d,where,grp)}catch(e){toast('文档「'+d.name+'」导入失败：'+((e&&e.message)||e))}}
+ if(!imgs.length)return;
  let added=0,failed=[],skipped=0;const group=grp||(S.stickerGroups||['默认'])[0]||'默认';const seenNames=new Set((S.stickers||[]).filter(s=>(s.group||'默认')===group).map(s=>String(s.name||'').toLowerCase()+'|'+group));
  for(const f of imgs){
    try{
@@ -5620,7 +5622,8 @@ async function importStickerFiles(files,where,grp){
 }
 
 function rProfileStickers(){const b=$('#profile-sticker-list');if(!b)return;b.innerHTML=stickerManagerHTML('page');bindStickerManager(b,'page')}
-const profileStickerInput=$('#profile-sticker-add input[data-sticker-file]');if(profileStickerInput)profileStickerInput.onchange=()=>{const files=Array.from(profileStickerInput.files||[]);if(files.length)importStickerFiles(files,'page');profileStickerInput.value=''};
+const profileStickerDoc=$('#profile-sticker-doc input[data-sticker-doc]');if(profileStickerDoc)profileStickerDoc.onchange=async()=>{const f=profileStickerDoc.files&&profileStickerDoc.files[0];if(f){try{await importStickerDoc(f,'page')}catch(e){toast('文档导入失败：'+((e&&e.message)||e))}}profileStickerDoc.value=''};
+ const profileStickerInput=$('#profile-sticker-add input[data-sticker-file]');if(profileStickerInput)profileStickerInput.onchange=()=>{const files=Array.from(profileStickerInput.files||[]);if(files.length)importStickerFiles(files,'page');profileStickerInput.value=''};
 
 
 /* ===== 聊天页：消息收藏 ===== */
@@ -7814,6 +7817,105 @@ function __ctxSlice(h,rounds){
   h.addEventListener('input',onEdit);
   h.addEventListener('change',onEdit);
 })();
+
+/* ==== doc stickers ==== */
+/* ===== 表情包文档导入：解析 .docx 里的图片与「描述:链接」文本 ===== */
+async function __stkDocParse(file){
+  const buf=new Uint8Array(await file.arrayBuffer());
+  const isZip=buf.length>4&&buf[0]===0x50&&buf[1]===0x4b&&buf[2]===0x03&&buf[3]===0x04;
+  const images=[],lines=[];
+  if(isZip){
+    const ab=buf.buffer.slice(buf.byteOffset,buf.byteOffset+buf.byteLength);
+    const z=__zipDir(ab);
+    const names=[...z.map.keys()];
+    const norm=n=>String(n||'').replace(/\\+/g,'/');
+    for(const n of names){
+      if(!/^word\/media\//i.test(norm(n)))continue;
+      let b=null;
+      try{b=await __zipGet(z,n)}catch(e){continue}
+      if(!b||!b.length)continue;
+      const mime=__mimeOf(b);
+      if(!mime.startsWith('image/'))continue;
+      images.push({name:norm(n).split('/').pop()||'image',data:'data:'+mime+';base64,'+__b64(b)});
+    }
+    const docName=names.find(x=>/^word\/document\.xml$/i.test(norm(x)));
+    if(docName){
+      try{
+        const b=await __zipGet(z,docName);
+        let xml=new TextDecoder('utf-8').decode(b);
+        xml=xml.replace(/<w:tab\/>/g,' ').replace(/<w:br\/>/g,'\n');
+        xml=xml.replace(/<\/w:p>/g,'\n').replace(/<[^>]+>/g,'');
+        xml=xml.replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&#(\d+);/g,(m,d)=>String.fromCharCode(+d));
+        lines.push(...xml.split('\n'));
+      }catch(e){}
+    }
+  }else{
+    let txt=new TextDecoder('utf-8',{fatal:false}).decode(buf);
+    if(txt.indexOf('\u0000')>=0){try{txt=new TextDecoder('utf-16le').decode(buf)}catch(e){}}
+    lines.push(...txt.replace(/\u0000/g,'').split(/\r?\n/));
+  }
+  return {images,lines};
+}
+function __stkSquash(src){
+  return new Promise(resolve=>{
+    if(!src||src.indexOf('data:image')!==0)return resolve(src||'');
+    if(/^data:image\/gif/i.test(src))return resolve(src);
+    const im=new Image();
+    im.onload=()=>{
+      try{
+        const k=Math.min(1,160/Math.max(im.width||1,im.height||1));
+        const c=document.createElement('canvas');
+        c.width=Math.max(1,Math.round((im.width||1)*k));c.height=Math.max(1,Math.round((im.height||1)*k));
+        const cx=c.getContext('2d');cx.drawImage(im,0,0,c.width,c.height);
+        const out=c.toDataURL('image/jpeg',.6);
+        resolve(out.length<src.length?out:src);
+      }catch(e){resolve(src)}
+    };
+    im.onerror=()=>resolve('');
+    im.src=src;
+  });
+}
+async function importStickerDoc(file,where,grp){
+  const group=grp||(S.stickerGroups||['默认'])[0]||'默认';
+  const {images,lines}=await __stkDocParse(file);
+  const seenUrl=new Set();
+  const seenName=new Set((S.stickers||[]).filter(s=>(s.group||'默认')===group).map(s=>String(s.name||'').toLowerCase()));
+  let added=0,skipped=0;
+  /* 1) 文本行里的链接：支持「描述:URL」「描述 URL」「一行多个链接」 */
+  const urlRe=/(https?:\/\/[^\s"'<>\\)\]]+)/gi;
+  for(const raw of lines){
+    const line=String(raw||'').replace(/\u0000/g,'').trim();
+    if(!line||line.length>400)continue;
+    const urls=[...line.matchAll(urlRe)].map(m=>m[1]);
+    for(const url of urls){
+      const key=url.slice(-90);
+      if(seenUrl.has(key)){skipped++;continue}
+      seenUrl.add(key);
+      let desc=line.replace(url,'').replace(/^[\s\-–—*•·]+/,'').replace(/[：:]\s*$/,'').trim().slice(0,20);
+      desc=desc.replace(/^(表情包名称|描述词|描述|名称|关键词)\s*[:：]\s*/,'');
+      S.stickers.push({id:uid(),name:desc||'表情',description:desc||'',src:url,group});added++;
+    }
+  }
+  /* 2) 文档内嵌的图片 */
+  let unnamed=0;
+  for(const im of images){
+    const rawBase=String(im.name||'').replace(/\.[^.]+$/,'').replace(/^image\d+$/i,'').replace(/[._-]+/g,' ').trim().slice(0,20);
+    if(!rawBase)unnamed++;
+    const base=rawBase||('表情'+unnamed);
+    const key=(base+'|'+group).toLowerCase();
+    if(seenName.has(key)){skipped++;continue}
+    seenName.add(key);
+    let src=im.data;
+    if(!/\.gif$/i.test(im.name))src=await __stkSquash(src);
+    if(!src){skipped++;continue}
+    S.stickers.push({id:uid(),name:base,description:base==='表情'?'':base,src,group});added++;
+  }
+  save();
+  try{if(where==='profile')renderStickerManager('profile');else if(where==='chat')rSP();else rProfileStickers()}catch(e){}
+  if(added)toast('从文档导入 '+added+' 个表情包'+(skipped?('，跳过 '+skipped+' 个重复'):''));
+  else toast(skipped?('文档里的表情包都已存在（跳过 '+skipped+' 个）'):'文档里没有找到图片或链接');
+  return added;
+}
 
 applyTheme();sIcon();rHome();
 /* v60: iOS fullscreen, keep-alive, banners */
