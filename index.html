@@ -6470,7 +6470,9 @@ async function embedText(text){
  const res=await fetch(base+'/embeddings',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},body:JSON.stringify({model:c.embeddingModel||'text-embedding-3-small',input:text})});
  if(!res.ok)throw new Error('Embedding API HTTP '+res.status);const j=await res.json();const v=j.data&&j.data[0]&&j.data[0].embedding;if(!Array.isArray(v))throw new Error('Embedding 返回格式不正确');return v;
 }
-function cosine(a,b){if(!Array.isArray(a)||!Array.isArray(b)||a.length!==b.length)return -1;let dot=0,aa=0,bb=0;for(let i=0;i<a.length;i++){dot+=a[i]*b[i];aa+=a[i]*a[i];bb+=b[i]*b[i]}return aa&&bb?dot/Math.sqrt(aa*bb):-1}
+const __vecCache=new WeakMap();
+function vDec(e){if(Array.isArray(e))return e;if(!e||typeof e!=="object"||typeof e.q!=="string")return null;const hit=__vecCache.get(e);if(hit)return hit;try{const bin=atob(e.q),n=Number(e.d)||1024,sc=Number(e.s)||1,out=new Float32Array(n);for(let i=0;i<n;i++){const v=bin.charCodeAt(i);out[i]=(v>127?v-256:v)*sc}__vecCache.set(e,out);return out}catch(err){return null}}
+function cosine(a,b){a=vDec(a);b=vDec(b);if(!a||!b||a.length!==b.length)return -1;let dot=0,aa=0,bb=0;for(let i=0;i<a.length;i++){dot+=a[i]*b[i];aa+=a[i]*a[i];bb+=b[i]*b[i]}return aa&&bb?dot/Math.sqrt(aa*bb):-1}
 function splitNote(t){
  t=String(t||'').trim();const out=[],re=/【([^】]+)】([\s\S]*?)(?=【[^】]+】|$)/g;let m;
  while((m=re.exec(t))){const k=m[1].trim(),b=m[2].trim();if(!b||k==='睁开眼')continue;
@@ -6482,12 +6484,12 @@ async function vectorMemoryPrompt(p,h){
  const msgs=h.map(m=>String(m.content||'').trim()).filter(Boolean),long=msgs.filter(x=>x.length>=4);
  const query=(long.length?long:msgs).slice(-4).join('\n').slice(-3000);if(!query)return '';
  const qv=await embedText(query);let fail=0,dirty=0;
- for(const m of items){if(!Array.isArray(m.embedding)||m.embedding.length!==qv.length){try{m.embedding=await embedText(m.text);dirty=1}catch(e){m.embedding=null;fail++}}}
+ for(const m of items){{const _v=vDec(m.embedding);if(!_v||_v.length!==qv.length){if(m.embedding&&m.embedding.q)fail++;else{try{m.embedding=await embedText(m.text);dirty=1}catch(e){m.embedding=null;fail++}}}}}
  if(dirty)save();
  if(fail&&!vectorMemoryPrompt._w){vectorMemoryPrompt._w=1;toast(fail+' 条向量记忆生成失败，未参与检索')}
  const recent=(cc.memoryEntries||[]).filter(m=>!m.merged).slice(-NOTE_KEEP),rid=new Set(recent.map(m=>m.id)),rtxt=recent.map(m=>String(m.text||'')).join('\n');
  const min=Number(S.cfg.memoryMinScore)||0.4,k=Math.max(1,Math.min(12,Number(S.cfg.memoryTopK)||12));
- const ranked=items.filter(m=>Array.isArray(m.embedding)&&!(m.src&&rid.has(m.src))&&!rtxt.includes(String(m.text||'').trim())).map(m=>({m,score:cosine(qv,m.embedding)})).filter(x=>x.score>=min).sort((a,b)=>b.score-a.score).slice(0,k);
+ const ranked=items.filter(m=>vDec(m.embedding)&&!(m.src&&rid.has(m.src))&&!rtxt.includes(String(m.text||'').trim())).map(m=>({m,score:cosine(qv,m.embedding)})).filter(x=>x.score>=min).sort((a,b)=>b.score-a.score).slice(0,k);
  return ranked.length?'【向量检索到的相关记忆】\n'+ranked.map(x=>'- '+x.m.text).join('\n'):'';
 }
 async function compressOldNotes(chatId){
@@ -6570,7 +6572,7 @@ function rChatMemory(){
   const tradList=(()=>{let a=(cc.traditionalMemories||[]).slice();if(!a.length&&cc.traditionalMemory&&String(cc.traditionalMemory).trim())a=[{id:'legacy-traditional-memory',text:cc.traditionalMemory}];return a})();
   const dstr=t=>t?new Date(t).toLocaleDateString('zh-CN'):'日期未知';
   const mode=(S.cfg.memoryMode||'traditional')==='vector'?'vector':'traditional';
-  const vecList=cc.vectorMemories||[],vecOk=vecList.filter(m=>Array.isArray(m.embedding)).length;
+  const vecList=cc.vectorMemories||[],vecOk=vecList.filter(m=>!!vDec(m.embedding)).length;
   const norm=cc.memoryEntries.filter(m=>!m.merged),inj=new Set(norm.slice(-NOTE_KEEP).map(m=>m.id)),oldCnt=Math.max(0,norm.length-NOTE_KEEP);
   const pv=t=>{const l=String(t||'').replace(/【[^】]*】/g,' ').split('\n').map(x=>x.trim()).filter(Boolean);return l[0]||'（空）'};
   const len=(S.chats[cur]||[]).length,lastN=Number(cc.lastAutoSummaryCount)||0,ivN=Math.max(20,Number(cc.summaryInterval)||200),remain=ivN-(len-lastN);
@@ -6621,7 +6623,7 @@ function rChatMemory(){
     <textarea id="cs-vector-new" class="mm-ta" rows="3" placeholder="手动添加一条独立记忆"></textarea>
     <div class="mm-act"><button class="mm-b pri" id="cs-vector-add" type="button">添加向量记忆</button></div>
     ${vecList.length?`<div class="mm-act wrap m3-vact"><button class="mm-b" data-vec-act="fill" type="button">补全向量${vecList.length-vecOk?'（'+(vecList.length-vecOk)+'）':''}</button><button class="mm-b" data-vec-act="rebuild" type="button">重建全部</button><span id="cs-vec-prog"></span></div>`:''}
-    <div id="cs-vector-list">${vecShow.map(m=>{const ok=Array.isArray(m.embedding);return `<div class="mm-item"><div class="mm-txt">${esc(m.text)}<div class="m3-meta"><i class="m3-tag ${ok?'on':''}">${ok?'已向量化':'未向量化'}</i><span>${dstr(m.createdAt)}</span></div></div><button class="mm-link dg" data-vmem-del="${esc(m.id)}" type="button">删除</button></div>`}).join('')||'<p class="mm-hint" style="margin:12px 0 0">还没有向量记忆条目</p>'}</div>
+    <div id="cs-vector-list">${vecShow.map(m=>{const ok=!!vDec(m.embedding);return `<div class="mm-item"><div class="mm-txt">${esc(m.text)}<div class="m3-meta"><i class="m3-tag ${ok?'on':''}">${ok?'已向量化':'未向量化'}</i><span>${dstr(m.createdAt)}</span></div></div><button class="mm-link dg" data-vmem-del="${esc(m.id)}" type="button">删除</button></div>`}).join('')||'<p class="mm-hint" style="margin:12px 0 0">还没有向量记忆条目</p>'}</div>
     ${vecList.length>60?'<p class="mm-hint" style="margin:10px 0 0">仅显示最近 60 条</p>':''}
   </div>
 
@@ -6651,7 +6653,7 @@ function rChatMemory(){
   $$('#cbody [data-vec-act]').forEach(b=>b.onclick=async()=>{
     if(window.__vecBusy)return toast('正在处理，请稍等');const rebuild=b.dataset.vecAct==='rebuild',list=cc.vectorMemories||[];
     if(rebuild){if(!list.length)return;if(!confirm('清掉全部已有向量并重新生成？更换 Embedding 模型后需要这样做。'))return;list.forEach(m=>{m.embedding=null})}
-    const todo=list.filter(m=>!Array.isArray(m.embedding));if(!todo.length)return toast('没有需要补全的向量');
+    const todo=list.filter(m=>!vDec(m.embedding));if(!todo.length)return toast('没有需要补全的向量');
     window.__vecBusy=1;$$('#cbody [data-vec-act]').forEach(x=>x.disabled=true);let ok=0,bad=0;
     try{for(const m of todo){try{m.embedding=await embedText(m.text);ok++}catch(e){bad++;if(bad===1)toast('向量生成失败：'+e.message)}const lab=$('#cs-vec-prog');if(lab)lab.textContent=(ok+bad)+' / '+todo.length}}
     finally{window.__vecBusy=0;save();toast('向量完成：成功 '+ok+(bad?'，失败 '+bad:''));if($('#cbody .mem3'))rChatMemory()}
@@ -7411,6 +7413,31 @@ async function xsjImportLegacyZip(file){
     const socialPosts=await loadStore('socialPosts');
     const diaries=await loadStore('diaries');
     const apiPresetRaw=await loadStore('apiPresets');
+    /* 预计算向量：memory_vectors.index.json 给出偏移，memory_vectors.bin 是 float32 数组 */
+    let vecIdx=null,vecBin=null;
+    try{vecIdx=await readJson('stores/memory_vectors.index.json');}catch(e){}
+    try{vecBin=await __zipGet(z,'stores/memory_vectors.bin');}catch(e){}
+    const vecMap=new Map();
+    if(Array.isArray(vecIdx)&&vecBin&&vecBin.byteLength){
+      tip('正在解压记忆向量（'+Math.round(vecBin.byteLength/1048576)+'MB）…');prog(34);await yieldUI();
+      const dv2=new DataView(vecBin.buffer,vecBin.byteOffset,vecBin.byteLength);
+      for(const e of vecIdx){
+        if(!e||!e.memoryId||typeof e.byteOffset!=='number')continue;
+        const dim=Number(e.dimensions)||1024,len=dim*4;
+        if(e.byteOffset<0||e.byteOffset+len>vecBin.byteLength)continue;
+        const f=new Float32Array(dim);let maxAbs=0;
+        for(let i=0;i<dim;i++){const v=dv2.getFloat32(e.byteOffset+i*4,true);f[i]=v;const a=v<0?-v:v;if(a>maxAbs)maxAbs=a}
+        const scale=maxAbs>0?maxAbs/127:1;
+        let bits='';const CH=0x8000;
+        for(let i=0;i<dim;i+=CH){
+          const end=Math.min(dim,i+CH),sub=new Uint8Array(end-i);
+          for(let j=i;j<end;j++){let q=Math.round(f[j]/scale);if(q>127)q=127;if(q<-128)q=-128;sub[j-i]=q&255}
+          bits+=String.fromCharCode.apply(null,sub);
+        }
+        vecMap.set(e.memoryId,{q:btoa(bits),d:dim,s:scale});
+      }
+      tip('已读取 '+vecMap.size+' 条记忆向量');prog(38);await yieldUI();
+    }
 
     const keep=new Set(characters.map(c=>c.id));
     const msgs=messages.filter(m=>keep.has(m.charId));
@@ -7527,11 +7554,19 @@ async function xsjImportLegacyZip(file){
     const nodesByChar={};
     for(const n of memoryNodes)if(keep.has(n.charId))(nodesByChar[n.charId]=nodesByChar[n.charId]||[]).push(n);
     const cc={};
+    let vecCount=0;
     for(const p of personas){
       const nodes=nodesByChar[p.id]||[];
+      const vecs=[];
+      for(const n of nodes){
+        const v=vecMap.get(n.id);
+        if(!v)continue;
+        vecs.push({id:n.id,text:n.content||'',embedding:v,createdAt:n.createdAt||n.lastAccessedAt||0});
+      }
+      vecCount+=vecs.length;
       cc[p.id]={wb:[],stk:[],sys:'',css:'',
         memoryEntries:nodes.map(n=>({text:n.content||'',createdAt:n.createdAt||n.lastAccessedAt||0,merged:false,mood:n.mood,tags:n.tags||[],importance:n.importance})),
-        traditionalMemories:[],traditionalMemory:''};
+        vectorMemories:vecs,traditionalMemories:[],traditionalMemory:''};
     }
 
     const posts=socialPosts.filter(sp=>!sp.authorCharId||keep.has(sp.authorCharId)).map(sp=>{
@@ -7555,10 +7590,13 @@ async function xsjImportLegacyZip(file){
 
     const api=metadata.apiConfig||{};
     const vp2=(()=>{let f=null;for(const c of characters){const v=c.voiceProfile;if(v&&v.voiceId){if(!f)f=v;if(c.chatVoiceEnabled)return v;}}return f;})();
+    const emb=(metadata.memoryPalaceConfig||{}).embedding||{};
     const cfg={
       base:api.baseUrl||'',key:api.apiKey||'',model:api.model||'',
       temp:api.temperature!=null?api.temperature:0.8,
       stream:api.stream!==false,
+      embeddingBase:emb.baseUrl||'',embeddingKey:emb.apiKey||'',embeddingModel:emb.model||'BAAI/bge-m3',
+      memoryMode:vecCount?'vector':'traditional',
       voiceBase:(api.minimaxRegion==='domestic'?'https://api.minimaxi.com/v1':'https://api.minimax.io/v1'),
       voiceKey:api.minimaxApiKey||'',voiceGroupId:api.minimaxGroupId||'',
       voiceModel:(vp2&&vp2.model)||'speech-02-turbo',voiceId:(vp2&&vp2.voiceId)||'female-shaonv',voiceSpeed:(vp2&&vp2.speed)||1
@@ -7600,12 +7638,16 @@ async function xsjImportLegacyZip(file){
     S.chats=cur;
 
     S.cc=S.cc||{};
-    let addMem=0;
+    let addMem=0,addVec=0;
     for(const pid in cc){
       const inc=cc[pid],c0=S.cc[pid]||(S.cc[pid]={wb:[],stk:[],sys:'',css:''});
       const me2=c0.memoryEntries=c0.memoryEntries||[];
       const memSeen=new Set(me2.map(x=>String(x.text||'').trim()));
       for(const n of inc.memoryEntries||[]){const t=String(n.text||'').trim();if(!t||memSeen.has(t))continue;memSeen.add(t);me2.push(n);addMem++;}
+      /* 向量记忆：按 id 去重合并（带着备份里已经算好的向量） */
+      const vm2=c0.vectorMemories=c0.vectorMemories||[];
+      const vmSeen=new Set(vm2.map(x=>String(x.id||'')));
+      for(const v of inc.vectorMemories||[]){if(!v||!v.id||vmSeen.has(v.id))continue;vmSeen.add(v.id);vm2.push(v);addVec++;}
     }
 
     const mergeBy=(arr,incoming,keyFn)=>{arr=arr||[];const seen=new Set(arr.map(keyFn));for(const x of incoming||[]){const k=keyFn(x);if(seen.has(k))continue;seen.add(k);arr.push(x);}return arr;};
@@ -7621,13 +7663,21 @@ async function xsjImportLegacyZip(file){
     if(!c0.voiceKey&&cfg.voiceKey){c0.voiceEnabled=true;c0.voiceKey=cfg.voiceKey;c0.voiceBase=cfg.voiceBase;c0.voiceModel=cfg.voiceModel;c0.voiceGroupId=cfg.voiceGroupId;}
     if(cfg.voiceId&&(!c0.voiceId||c0.voiceId==='female-shaonv')){c0.voiceId=cfg.voiceId;c0.voiceSpeed=cfg.voiceSpeed||1;}
     if(c0.temp==null)c0.temp=cfg.temp;
+    /* Embedding：模型和维度必须和备份里的向量一致，否则检索结果无效 */
+    if(addVec){
+      if(!c0.embeddingBase&&cfg.embeddingBase)c0.embeddingBase=cfg.embeddingBase;
+      if(!c0.embeddingKey&&cfg.embeddingKey)c0.embeddingKey=cfg.embeddingKey;
+      if(!c0.embeddingModel||c0.embeddingModel==='text-embedding-3-small')c0.embeddingModel=cfg.embeddingModel;
+      c0.memoryMode='vector';
+    }
 
     const ok=await save();
     close();
     if(!ok)throw new Error('备份已解析，但写入本地数据库失败（可能是空间不足）');
     const bytes=Math.round(JSON.stringify(S).length/1048576);
-    setTimeout(()=>location.reload(),600);
-    return {addP,addM,addMem,stickers:stickerList.length,skipped,bytes};
+    try{toast('导入完成：'+addP+' 位联系人、'+addM+' 条消息、'+addMem+' 条纸条、'+addVec+' 条向量记忆');}catch(e){}
+    setTimeout(()=>location.reload(),1200);
+    return {addP,addM,addMem,addVec,stickers:stickerList.length,skipped,bytes};
   }catch(e){
     close();
     alert('导入失败：'+((e&&e.message)||e));
@@ -7635,7 +7685,7 @@ async function xsjImportLegacyZip(file){
   }
 }
 
-/* ��ڰ�ť */
+/* 导入入口按钮 */
 (function(){
   const b=document.querySelector('#imp-legacy');
   if(!b)return;
