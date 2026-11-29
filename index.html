@@ -3063,7 +3063,7 @@ setTimeout(function(){finish(false)},7600);
 <section class="view" id="v-desktopcustom"><div class="bar"><button class="bk" data-back>‹</button><h2>桌面自定义美化</h2></div><div class="body" id="desktop-customizer"></div></section>
 <section class="view" id="v-rolephones"><div class="bar"><button class="bk" data-back>‹</button><h2 id="rp-title">iPhone</h2><span id="rp-actions"></span></div><div class="body" id="rp-body"></div></section>
 <section class="view" id="v-diary"><div class="bar"><button class="bk" data-back>‹</button><h2>日记</h2><button class="ib2" id="dy-gear" data-ic="mn" aria-label="日记设置" style="margin-left:auto"></button></div><div class="body dy" id="diary-body"></div></section>
-<section class="view" id="v-stickers"><div class="bar"><button class="bk" data-back>‹</button><h2>表情包管理</h2><label id="profile-sticker-doc" style="position:relative;display:inline-flex;align-items:center;overflow:hidden;cursor:pointer;margin-right:6px">导入文档<input type="file" accept=".doc,.docx,.txt,.md,.markdown" data-sticker-doc="1" style="position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer"></label><label id="profile-sticker-add" style="position:relative;display:inline-flex;align-items:center;overflow:hidden;cursor:pointer">上传<input type="file" multiple data-sticker-file="images" style="position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer"></label></div><div class="body"><p class="note">支持从手机文件中选择多张图片；导入时可填写每张图片的描述词。</p><div id="profile-sticker-list"></div></div></section>
+<style id="theater-css">#v-theater .tw-wrap{padding:16px 16px 100px}.tw-hero{padding:10px 4px 18px}.tw-kicker{font-size:11px;letter-spacing:.22em;color:var(--sub);text-transform:uppercase}.tw-h1{font-family:"Times New Roman",Georgia,serif;font-size:34px;line-height:1.1;margin:6px 0 4px;font-weight:700}.tw-sub{font-size:13px;color:var(--sub);margin:0 0 14px;line-height:1.6}.tw-tools{display:flex;gap:8px;flex-wrap:wrap}.tw-btn{flex:1;min-width:110px;height:42px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:14px;cursor:pointer}.tw-btn.fill{background:var(--ink);color:var(--bg);border-color:transparent}.tw-card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:20px 18px;margin:14px 0;box-shadow:0 10px 30px rgba(0,0,0,.06)}.tw-meta{display:flex;justify-content:space-between;font-size:11px;color:var(--sub);letter-spacing:.06em}.tw-title{font-family:"Times New Roman",Georgia,serif;font-size:26px;line-height:1.2;margin:8px 0 2px;font-weight:700}.tw-body{margin-top:12px;font-size:15px;line-height:1.95}.tw-p{margin:0 0 14px;text-align:justify}.tw-p:first-of-type::first-letter{float:left;font-family:"Times New Roman",Georgia,serif;font-size:46px;line-height:.9;padding:2px 8px 0 0;font-weight:700}.tw-h3{font-size:15px;letter-spacing:.12em;margin:18px 0 8px;color:var(--sub);text-transform:uppercase}.tw-q{margin:0 0 14px;padding:4px 0 4px 14px;border-left:3px solid var(--ink);font-style:italic;color:var(--sub);line-height:1.8}.tw-sum{margin-top:14px;padding-top:12px;border-top:1px dashed var(--line);font-size:12px;color:var(--sub);line-height:1.7}.tw-act{display:flex;gap:8px;margin-top:14px}.tw-empty{padding:40px 10px;text-align:center;color:var(--sub);font-size:14px}</style><section class="view" id="v-theater"><div class="bar"><button class="bk" data-back>‹</button><h2>小剧场</h2></div><div class="body tw-wrap" id="tw-body"></div></section><section class="view" id="v-stickers"><div class="bar"><button class="bk" data-back>‹</button><h2>表情包管理</h2><label id="profile-sticker-doc" style="position:relative;display:inline-flex;align-items:center;overflow:hidden;cursor:pointer;margin-right:6px">导入文档<input type="file" accept=".doc,.docx,.txt,.md,.markdown" data-sticker-doc="1" style="position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer"></label><label id="profile-sticker-add" style="position:relative;display:inline-flex;align-items:center;overflow:hidden;cursor:pointer">上传<input type="file" multiple data-sticker-file="images" style="position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer"></label></div><div class="body"><p class="note">支持从手机文件中选择多张图片；导入时可填写每张图片的描述词。</p><div id="profile-sticker-list"></div></div></section>
 
 <section class="view" id="v-chat">
   <div class="bar"><button class="bk" data-back>‹</button><h2 id="ctitle"></h2><button class="ib2" id="csr" data-ic="se"></button><button class="ib2" id="cmn" data-ic="mn"></button></div>
@@ -3114,7 +3114,7 @@ setTimeout(function(){finish(false)},7600);
       <button class="ios-row" data-setting-section="prompt"><span class="ios-icon" aria-hidden="true"><svg viewBox="0 0 24 24" class="filled"><path d="M12 2.5 14.4 9.6 21.5 12l-7.1 2.4L12 21.5l-2.4-7.1L2.5 12l7.1-2.4L12 2.5Z"/></svg></span><span>AI 扮演提示词</span><span class="chev">›</span></button><button class="ios-row" data-setting-section="memory"><span class="ios-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h8"/></svg></span><span>记忆模式</span><span class="ios-value" id="ios-memory-mode">传统记忆</span><span class="chev">›</span></button>
       <button class="ios-row" data-setting-section="system"><span class="ios-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg></span><span>系统（保活与通知）</span><span class="chev">›</span></button>
       <button class="ios-row" data-setting-section="fball"><span class="ios-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.2"/></svg></span><span>悬浮球</span><span class="chev">›</span></button>
-      <button class="ios-row" data-setting-section="data"><span class="ios-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v5c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 10v5c0 1.7 3.6 3 8 3s8-1.3 8-3v-5M4 15v4c0 1.7 3.6 3 8 3s8-1.3 8-3v-4"/></svg></span><span>数据与备份</span><span class="chev">›</span></button>
+      <button class="ios-row" data-setting-section="data"><span class="ios-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v5c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 10v5c0 1.7 3.6 3 8 3s8-1.3 8-3v-5M4 15v4c0 1.7 3.6 3 8 3s8-1.3 8-3v-4"/></svg></span><span>数据与备份</span><span class="chev">›</span></button><button class="ios-row" data-theater-open type="button"><span class="ios-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H4z"/><path d="M9 20h6M12 16v4"/></svg></span><span>小剧场</span><span class="chev">›</span></button>
     </div>
     <p class="note" style="padding:0 5px">选择一个分类进行设置。</p>
   </div>
@@ -3794,6 +3794,7 @@ function build(p,h,split,opt){
   const wbB=wb.filter(w=>w.position==='before').map(w=>w.content),wbA=wb.filter(w=>w.position!=='before').map(w=>w.content);
   if(wbB.length||wbA.length)tail+='\n\n【世界书】\n'+[...wbB,...wbA].join('\n\n');
   const rc=dailyRecall(cc);if(rc)tail+='\n\n'+rc;
+  {const _tw=theaterCtx(p.id);if(_tw)tail+='\n\n'+_tw}
   if(h&&h.length)tail+='\n\n'+TIME_RULE(h);
   tail=tail.trim();
   const o=[],hs=__ctxSlice(h,+S.cfg.hist||60).filter(m=>!banBad(m));hs.forEach((m,k)=>{const pm=hs[k-1],mk=!m.t?'':(!pm||!pm.t)?'['+tsAI(m.t)+']\n':(m.t-pm.t>=TS_GAP?tsMark(m.t,pm.t)+'\n':'');const l=o[o.length-1];if(l&&l.role===m.role){const tx=mk+qc(m);if(!m.image&&!Array.isArray(l.content))l.content+='\n'+tx;else{const ps=Array.isArray(l.content)?l.content.slice():[{type:'text',text:String(l.content||'')}];if(m.image)ps.push({type:'text',text:'\n'+(tx||'用户发送了一张图片，请结合图片内容回复。')},{type:'image_url',image_url:{url:m.image}});else ps.push({type:'text',text:'\n'+tx});l.content=ps}}else o.push({role:m.role,content:m.image?[{type:'text',text:mk+(qc(m)||'用户发送了一张图片，请结合图片内容回复。')},{type:'image_url',image_url:{url:m.image}}]:qc(m)})});
@@ -7921,6 +7922,100 @@ async function importStickerDoc(file,where,grp){
   else toast(skipped?('文档里的表情包都已存在（跳过 '+skipped+' 个）'):'文档里没有找到图片或链接');
   return added;
 }
+
+/* ==== theater ==== */
+/* ===================== 独立小剧场 =====================
+   内容存在 S.theater，与聊天记录完全隔离；主线只读一句摘要。 */
+function theaterData(){
+  if(!S.theater||typeof S.theater!=='object')S.theater={};
+  S.theater.scenes=Array.isArray(S.theater.scenes)?S.theater.scenes:[];
+  if(S.theater.inject===undefined)S.theater.inject=true;
+  return S.theater;
+}
+function theaterCtx(pid){
+  const t=theaterData();
+  if(t.inject===false)return '';
+  const list=(t.scenes||[]).filter(s=>s&&(s.pid===pid||!s.pid)&&String(s.summary||s.text||'').trim()).slice(-2);
+  if(!list.length)return '';
+  const body=list.map(s=>'《'+String(s.title||'无题').slice(0,30)+'》：'+String(s.summary||s.text||'').replace(/\s+/g,' ').trim().slice(0,220)).join('\n');
+  return '【小剧场·只读】以下是你（角色）在番外小剧场里经历过的情节，只作为背景知识，不要把它的文体带进聊天、不要复述、不要当成聊天记录：\n'+body.slice(-700);
+}
+function theaterRender(){
+  const t=theaterData();
+  const box=document.querySelector('#tw-body');
+  if(!box)return;
+  const scenes=t.scenes.slice().sort((a,b)=>(b.at||0)-(a.at||0));
+  box.innerHTML=''
+    +'<div class="tw-hero"><div class="tw-kicker">SIDE STORY</div><h1 class="tw-h1">小剧场</h1>'
+    +'<p class="tw-sub">独立于主线的番外：不影响聊天上下文，只给 AI 一句只读摘要。</p>'
+    +'<div class="tw-tools"><button class="tw-btn fill" id="tw-new" type="button">＋ 新的一幕</button>'
+    +'<button class="tw-btn" id="tw-inject" type="button">'+(t.inject===false?'摘要注入：关':'摘要注入：开')+'</button></div></div>'
+    +(scenes.length?scenes.map(s=>{
+      const blocks=Array.isArray(s.blocks)&&s.blocks.length?s.blocks:[{t:'p',text:String(s.text||'还没有内容，点下面的「让 TA 写这一幕」。')}];
+      const body=blocks.map(b=>{
+        if(b.t==='h')return '<h3 class="tw-h3">'+esc(b.text||'')+'</h3>';
+        if(b.t==='q')return '<blockquote class="tw-q">'+esc(b.text||'')+'</blockquote>';
+        return '<p class="tw-p">'+esc(b.text||'')+'</p>';
+      }).join('');
+      const who=(P(s.pid)||{}).name||'未指定角色';
+      return '<article class="tw-card" data-tw="'+esc(s.id)+'"><div class="tw-meta"><span>'+esc(who)+'</span><span>'+new Date(s.at||Date.now()).toLocaleDateString('zh-CN')+'</span></div>'
+        +'<h2 class="tw-title">'+esc(s.title||'无题')+'</h2>'
+        +(s.subtitle?'<div class="tw-kicker">'+esc(s.subtitle)+'</div>':'')
+        +'<div class="tw-body">'+body+'</div>'
+        +(s.summary?'<div class="tw-sum">摘要：'+esc(s.summary)+'</div>':'')
+        +'<div class="tw-act"><button class="tw-btn" data-tw-gen="'+esc(s.id)+'" type="button">让 TA 写这一幕</button>'
+        +'<button class="tw-btn" data-tw-del="'+esc(s.id)+'" type="button">删除</button></div></article>';
+    }).join(''):'<div class="tw-empty">还没有小剧场。点「＋ 新的一幕」开始。</div>');
+  box.querySelectorAll('[data-tw-gen]').forEach(b=>b.onclick=()=>theaterGen(b.dataset.twGen));
+  box.querySelectorAll('[data-tw-del]').forEach(b=>b.onclick=()=>{
+    if(!confirm('删除这一幕？'))return;
+    const d=theaterData();d.scenes=d.scenes.filter(x=>x.id!==b.dataset.twDel);save();theaterRender();
+  });
+  const nb=box.querySelector('#tw-new');
+  if(nb)nb.onclick=()=>{
+    const d=theaterData();const pid=cur&&P(cur)?cur:((S.personas||[])[0]||{}).id||'';
+    d.scenes.push({id:uid(),pid,title:'新的一幕',subtitle:'',blocks:[],summary:'',at:Date.now()});
+    save();theaterRender();toast('已新建一幕，点「让 TA 写这一幕」');
+  };
+  const ib=box.querySelector('#tw-inject');
+  if(ib)ib.onclick=()=>{const d=theaterData();d.inject=d.inject===false;save();theaterRender();toast(d.inject?'已开启：主线会读到摘要':'已关闭：主线不再读取小剧场')};
+}
+async function theaterGen(sceneId){
+  const d=theaterData();
+  const sc=d.scenes.find(x=>x.id===sceneId);
+  if(!sc)return;
+  const p=P(sc.pid)||(S.personas||[])[0];
+  if(!p)return toast('先建一个角色');
+  if(!S.cfg.key)return toast('请先在设置里填写 API Key');
+  toast('正在写这一幕…');
+  try{
+    const sys=(()=>{try{return build(p,S.chats[p.id]||[],true,{pre:1}).filter(m=>m.role==='system').map(m=>String(m.content||'')).join('\n\n')}catch(_){return p.prompt||''}})();
+    const askMsgs=[
+      {role:'system',content:sys},
+      {role:'system',content:'【小剧场写作】这是独立番外，不是聊天。请写一幕有杂志版面感的故事：一个标题、一句副标题、4–8 段正文（可含 1–2 句角色台词作为引用块），最后给一句不超过 40 字的摘要。只输出严格 JSON，不要代码块：{"title":"标题","subtitle":"副标题","blocks":[{"t":"p","text":"正文段落"},{"t":"h","text":"小标题"},{"t":"q","text":"台词"}],"summary":"一句话摘要"}'},
+      {role:'user',content:'请写这一幕。可以换一个场景或时间点，保持人设一致，不要提到系统或提示词。'},
+    ];
+    const raw=await ask(askMsgs,null,{max_tokens:1200,stream:false},{base:S.cfg.base,key:S.cfg.key,model:S.cfg.model,temp:Math.min(1.1,(Number(S.cfg.temp)||0.8)+0.1),stream:false});
+    const parsed=parseAI(raw)||{};
+    const obj=parsed&&parsed.messages?parsed:{};
+    let data=obj;
+    if(!data.title){
+      try{data=JSON.parse(String(raw).replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,''))}catch(_){data={}}
+    }
+    sc.title=String(data.title||sc.title||'无题').slice(0,40);
+    sc.subtitle=String(data.subtitle||'').slice(0,60);
+    sc.blocks=Array.isArray(data.blocks)?data.blocks.filter(b=>b&&typeof b.text==='string').slice(0,12):[];
+    if(!sc.blocks.length)sc.blocks=[{t:'p',text:String(data.text||raw||'').slice(0,2000)}];
+    sc.summary=String(data.summary||sc.blocks.map(b=>b.text).join(' ')).slice(0,160);
+    sc.at=Date.now();
+    save();theaterRender();toast('这一幕写好了');
+  }catch(e){toast('写这一幕失败：'+((e&&e.message)||e))}
+}
+(function(){
+  try{R.theater=()=>theaterRender()}catch(e){}
+  const row=document.querySelector('[data-theater-open]');
+  if(row)row.onclick=()=>go('theater');
+})();
 
 applyTheme();sIcon();rHome();
 /* v60: iOS fullscreen, keep-alive, banners */
