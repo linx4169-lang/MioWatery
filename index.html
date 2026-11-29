@@ -8017,6 +8017,95 @@ async function theaterGen(sceneId){
   if(row)row.onclick=()=>go('theater');
 })();
 
+/* ==== mcp proxy panel ==== */
+/* ===================== MCP 面板（走后端代理，免跨域） ===================== */
+function mcpProxyBase(){
+  return String(S.cfg.mcpProxy || '').trim().replace(/\/+$/, '');
+}
+async function mcpProxyCall(opts) {
+  const base = mcpProxyBase();
+  if (!base) throw new Error('请先填写代理地址（例如 https://xxx.vercel.app）');
+  const target = String((opts && opts.url) || S.cfg.mcpUrl || '').trim();
+  if (!target) throw new Error('请先填写 MCP 服务地址');
+  const headers = { 'content-type': 'application/json' };
+  const pt = String(S.cfg.mcpProxyToken || '').trim();
+  if (pt) headers['x-proxy-token'] = pt;
+  const fwd = {};
+  const ck = String(S.cfg.mcpCookie || '').trim();
+  if (ck) fwd['Cookie'] = ck;
+  const key = String(S.cfg.mcpKey || '').trim();
+  if (key) fwd['Authorization'] = /^bearer\s/i.test(key) ? key : 'Bearer ' + key;
+  const payload = { url: target, method: (opts && opts.method) || 'POST', headers: fwd, body: (opts && opts.body) || {}, timeoutMs: (opts && opts.timeoutMs) || 20000 };
+  const r = await fetch(base + '/api/mcp', { method: 'POST', headers, body: JSON.stringify(payload) });
+  const text = await r.text();
+  if (!r.ok) throw new Error('代理 HTTP ' + r.status + '：' + text.slice(0, 200));
+  try { return JSON.parse(text) } catch (e) { return { raw: text } }
+}
+function mcpProxyPanelHTML() {
+  const v = (k) => esc(String(S.cfg[k] || ''));
+  return '<details class="mc-set" id="mc-proxy-set"><summary><span>MCP 代理</span><small>' + (mcpProxyBase() ? '已配置' : '未配置') + '</small></summary>'
+    + '<div class="mc-setb">'
+    + '<input id="mc-proxy" placeholder="代理地址：https://你的项目.vercel.app" value="' + v('mcpProxy') + '" autocomplete="off" autocapitalize="off">'
+    + '<input id="mc-proxy-token" type="password" placeholder="代理访问令牌（服务端设了 PROXY_TOKEN 才需要）" value="' + v('mcpProxyToken') + '" autocomplete="off">'
+    + '<input id="mc-url" placeholder="MCP 服务地址：https://…/rpc 或 …/mcp" value="' + v('mcpUrl') + '" autocomplete="off" autocapitalize="off">'
+    + '<input id="mc-cookie" type="password" placeholder="Cookie（小红书等网页版登录态，可整段粘贴）" value="' + v('mcpCookie') + '" autocomplete="off">'
+    + '<input id="mc-key" type="password" placeholder="Key / Token（没 Cookie 时填这个，自动加 Bearer）" value="' + v('mcpKey') + '" autocomplete="off">'
+    + '<div class="mc-row"><button type="button" data-mcp2="test">测试连接</button><button type="button" data-mcp2="tools">列出工具</button><button type="button" class="pri" data-mcp2="save">保存</button></div>'
+    + '<p class="mc-hint" id="mc-proxy-out">代理只做转发：Cookie / Key 只存在你本机，请求经代理发出，浏览器不直接连目标服务，所以没有跨域和授权弹窗。</p>'
+    + '</div></details>';
+}
+(function () {
+  const box = document.querySelector('#v-mcp');
+  if (!box) return;
+  /* 把面板挂到 MCP 页渲染之后（不改动原页面的大段字符串拼接） */
+  try {
+    const orig = (typeof R !== 'undefined' && R.mcp) ? R.mcp : mcpRender;
+    R.mcp = () => {
+      try { orig() } catch (e) { }
+      try {
+        const v = document.querySelector('#v-mcp');
+        if (v && !v.querySelector('#mc-proxy-set')) {
+          const host = v.querySelector('.body') || v;
+          host.insertAdjacentHTML('beforeend', mcpProxyPanelHTML());
+        }
+      } catch (e) { }
+    };
+  } catch (e) { }
+  const out = (t) => { const el = document.querySelector('#mc-proxy-out'); if (el) el.textContent = t };
+  box.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-mcp2]');
+    if (!b) return;
+    const k = b.dataset.mcp2;
+    if (k === 'save') {
+      S.cfg.mcpProxy = String((document.querySelector('#mc-proxy') || {}).value || '').trim().replace(/\/+$/, '');
+      S.cfg.mcpProxyToken = String((document.querySelector('#mc-proxy-token') || {}).value || '').trim();
+      S.cfg.mcpUrl = String((document.querySelector('#mc-url') || {}).value || '').trim();
+      S.cfg.mcpCookie = String((document.querySelector('#mc-cookie') || {}).value || '').trim();
+      S.cfg.mcpKey = String((document.querySelector('#mc-key') || {}).value || '').trim();
+      save(); toast('MCP 配置已保存');
+      try { (typeof R !== 'undefined' && R.mcp) ? R.mcp() : mcpRender() } catch (e) { }
+      return;
+    }
+    if (k === 'test') {
+      out('测试中…');
+      try {
+        const r = await mcpProxyCall({ body: { jsonrpc: '2.0', id: 1, method: 'tools/list' }, timeoutMs: 15000 });
+        const tools = r && (r.result && r.result.tools || r.tools);
+        out(tools ? ('连接成功，工具 ' + tools.length + ' 个：' + tools.slice(0, 6).map(t => t.name || t).join('、')) : ('有响应：' + JSON.stringify(r).slice(0, 160)));
+      } catch (err) { out('失败：' + ((err && err.message) || err)) }
+      return;
+    }
+    if (k === 'tools') {
+      out('拉取工具列表…');
+      try {
+        const r = await mcpProxyCall({ body: { jsonrpc: '2.0', id: 2, method: 'tools/list' }, timeoutMs: 20000 });
+        const tools = r && (r.result && r.result.tools || r.tools) || [];
+        out(tools.length ? ('工具：' + tools.map(t => (t.name || '') + (t.description ? '（' + String(t.description).slice(0, 20) + '）' : '')).join('｜')).slice(0, 600) : ('没有解析到工具：' + JSON.stringify(r).slice(0, 240)));
+      } catch (err) { out('失败：' + ((err && err.message) || err)) }
+    }
+  });
+})();
+
 applyTheme();sIcon();rHome();
 /* v60: iOS fullscreen, keep-alive, banners */
 function xsjHex(c){const m=String(c).match(/rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)(?:[,\s\/]+([\d.]+))?/);if(!m)return'';if(m[4]!==undefined&&parseFloat(m[4])<1)return'';return'#'+[1,2,3].map(i=>('0'+(+m[i]).toString(16)).slice(-2)).join('')}
