@@ -7295,65 +7295,226 @@ $('#imp').onclick=()=>{const i=document.createElement('input');i.type='file';i.a
 async function readJsonFromZip(ab){const v=new DataView(ab);let off=0;while(off+30<ab.byteLength){if(v.getUint32(off,true)!==0x04034b50)break;const method=v.getUint16(off+8,true),cs=v.getUint32(off+18,true),nl=v.getUint16(off+26,true),el=v.getUint16(off+28,true),name=new TextDecoder().decode(new Uint8Array(ab,off+30,nl)),start=off+30+nl+el;if(name.toLowerCase().endsWith('.json')){const bytes=new Uint8Array(ab,start,cs);if(method===0)return new TextDecoder().decode(bytes);if(method===8&&'DecompressionStream'in window)return await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();throw new Error('此 ZIP 压缩方式不受支持')}off=start+cs}throw new Error('ZIP 内没有 JSON 备份文件')}
 
 
-async function __unzipAll(ab){
-  const v=new DataView(ab),out=[];let off=0;
-  while(off+30<=ab.byteLength){
-    if(v.getUint32(off,true)!==0x04034b50)break;
-    const method=v.getUint16(off+8,true),cs=v.getUint32(off+18,true),nl=v.getUint16(off+26,true),el=v.getUint16(off+28,true);
-    const name=new TextDecoder().decode(new Uint8Array(ab,off+30,nl));
-    const start=off+30+nl+el;let bytes=new Uint8Array(ab,start,cs);
-    if(method===8){
-      if(!('DecompressionStream'in window))throw new Error('当前浏览器不支持解压此 ZIP');
-      bytes=new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
-    }else if(method!==0){off=start+cs;continue;}
-    out.push({name,bytes});off=start+cs;
+function __zipDir(ab){
+  const dv=new DataView(ab),u8=new Uint8Array(ab);
+  let eocd=-1;
+  const min=Math.max(0,ab.byteLength-22-65535);
+  for(let i=ab.byteLength-22;i>=min;i--){if(dv.getUint32(i,true)===0x06054b50){eocd=i;break;}}
+  if(eocd<0)throw new Error('不是有效的 ZIP 文件（找不到中央目录）');
+  const total=dv.getUint16(eocd+10,true),off=dv.getUint32(eocd+16,true);
+  if(!total){const t=dv.getUint16(eocd+8,true);if(!t)throw new Error('ZIP 是空的');}
+  const td=new TextDecoder(),map=new Map();let p=off;
+  for(let n=0;n<total;n++){
+    if(p+46>ab.byteLength||dv.getUint32(p,true)!==0x02014b50)break;
+    const method=dv.getUint16(p+10,true),csize=dv.getUint32(p+20,true);
+    const nl=dv.getUint16(p+28,true),el=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true),lo=dv.getUint32(p+42,true);
+    const name=td.decode(u8.subarray(p+46,p+46+nl));
+    map.set(name,{method,csize,lo});
+    p+=46+nl+el+cl;
   }
-  return out;
+  if(!map.size)throw new Error('ZIP 目录读取失败');
+  return {u8,dv,map};
 }
-function __mimeOf(b){return b[0]===0xff&&b[1]===0xd8?'image/jpeg':b[0]===0x89&&b[1]===0x50?'image/png':b[0]===0x47&&b[1]===0x49?'image/gif':b[0]===0x52&&b[1]===0x49&&b[8]===0x57&&b[9]===0x45?'image/webp':b[0]===0x3c&&(b[1]===0x73||b[1]===0x3f)?'image/svg+xml':'application/octet-stream';}
-function __b64(b){let s='';for(let i=0;i<b.length;i+=0x8000)s+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000));return btoa(s);}
-function __legacyBlobUri(entries,ref){if(typeof ref!=='string'||!ref.startsWith('blobref:'))return ref||'';const id=ref.slice(8);const e=entries.find(x=>x.name==='blobs/'+id);if(!e)return ref;return 'data:'+__mimeOf(e.bytes)+';base64,'+__b64(e.bytes);}
-async function importLegacyBackup(file){
-  const mk=msg=>{const o=document.createElement('div');o.id='__legimp';o.style.cssText='position:fixed;inset:0;z-index:999999;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:24px';o.innerHTML='<div style="max-width:320px;background:#fff;color:#17191c;border-radius:18px;padding:20px;text-align:center;font:15px -apple-system,sans-serif"><div style="font-size:22px">📦</div><div id="__legimp_t" style="margin-top:8px">'+msg+'</div></div>';document.body.appendChild(o);return t=>{const el=document.getElementById('__legimp_t');if(el)el.textContent=t;};};
-  const setTip=mk('正在读取备份包…');
+async function __zipGet(z,name){
+  const e=z.map.get(name);
+  if(!e)return null;
+  const lnl=z.dv.getUint16(e.lo+26,true),lel=z.dv.getUint16(e.lo+28,true);
+  const start=e.lo+30+lnl+lel;
+  if(start>z.u8.length)return null;
+  const raw=z.u8.subarray(start,start+e.csize);
+  if(e.method===0)return raw;
+  if(e.method!==8)throw new Error('不支持的压缩方式 '+e.method);
+  if(typeof DecompressionStream==='undefined')throw new Error('当前浏览器不支持解压，请用 Chrome / Edge / 新版 Safari 打开');
   try{
-    const ab=await file.arrayBuffer();
-    setTip('正在解压（文件较大，请稍候）…');
-    const entries=await __unzipAll(ab);
-    const gt=n=>{const e=entries.find(x=>x.name===n);return e?new TextDecoder().decode(e.bytes):null;};
-    const loadStore=name=>{const parts=entries.filter(e=>e.name.startsWith('stores/'+name+'.')&&e.name.endsWith('.json')).sort((a,b)=>a.name.localeCompare(b.name));let out=[];for(const p of parts){try{const d=JSON.parse(new TextDecoder().decode(p.bytes));if(Array.isArray(d))out=out.concat(d);else if(d)out.push(d);}catch(e){}}return out;};
-    let metadata={};try{metadata=JSON.parse(gt('metadata.json')||'{}');}catch(e){}
-    const characters=loadStore('characters'),messages=loadStore('messages'),worldbooks=loadStore('worldbooks'),memoryNodes=loadStore('memoryNodes'),diaries=loadStore('diaries'),socialPosts=loadStore('socialPosts');
-    if(!characters.length&&!messages.length)throw new Error('没在备份里找到角色或聊天记录，请确认选的是旧版全量备份 ZIP');
-    setTip('正在转换角色与聊天记录…');
-    const greetByChar={};for(const m of messages){const md=m.metadata||{};if(m.role==='assistant'&&md.greeting){(greetByChar[m.charId]??=[]).push(m.content||'');}}
-    const charHandles=(metadata.socialAppData&&metadata.socialAppData.charHandles)||{};
-    const personas=[],charIdSet=new Set();const au=S.activeUserProfile||'u1';
-    for(const c of characters){const cid=c.id;charIdSet.add(cid);const handles=charHandles[cid]||[];const handle=handles[0]&&handles[0].handle||'';let prompt=c.systemPrompt||'';const wv=c.worldview||'';if(wv&&wv.trim())prompt=prompt?prompt+'\n\n'+wv:wv;personas.push({id:cid,name:c.name||cid,handle,bio:c.description||'',prompt,greet:(greetByChar[cid]||[]).join('\n'),avatar:__legacyBlobUri(entries,c.avatar||''),boundUser:au,group:''});}
-    for(const m of messages){const cid=m.charId;if(cid&&!charIdSet.has(cid)){charIdSet.add(cid);personas.push({id:cid,name:String(cid).replace(/_/g,' ').trim()||cid,handle:cid,bio:'（迁移自旧备份的内置角色）',prompt:'',greet:(greetByChar[cid]||[]).join('\n'),avatar:'',boundUser:au,group:''});}}
-    const byChar={};for(const m of messages){(byChar[m.charId]??=[]).push(m);}for(const cid in byChar)byChar[cid].sort((a,b)=>(a.timestamp||0)-(b.timestamp||0)||((a.id||0)-(b.id||0)));
-    const mapMsg=m=>{const md=m.metadata||{};const out={role:m.role||'assistant',content:m.content||'',t:m.timestamp||0};if(m.type==='image'){let img=m.content||'';if(!(typeof img==='string'&&img.startsWith('blobref:'))){for(const k of ['pic','image','url','src']){if(typeof md[k]==='string'&&(md[k].startsWith('blobref:')||md[k].startsWith('data:'))){img=md[k];break;}}}if(typeof img==='string'&&(img.startsWith('blobref:')||img.startsWith('data:'))){out.image=img.startsWith('blobref:')?__legacyBlobUri(entries,img):img;out.content=md.xsjText||'';}}if(md.greeting)out.greeting=true;if(md.replyTo)out.quote={text:String(md.replyTo).slice(0,200)};return out;};
-    const chats={};for(const cid in byChar)chats[cid]=byChar[cid].map(mapMsg);
-    setTip('正在转换世界书与记忆…');
-    const worlds=worldbooks.map(wb=>{const kr=wb.key||[];const keys=Array.isArray(kr)?kr.filter(Boolean).join(','):String(kr||'');return{id:wb.id,title:wb.title||'未命名世界书',content:wb.content||'',keys,on:!wb.disable,trigger:(wb.constant||!keys)?'global':'keyword',scope:'global',position:'after',contacts:[]};});
-    const nodesByChar={};for(const n of memoryNodes)(nodesByChar[n.charId]??=[]).push(n);
-    const cc={};for(const p of personas){const cid=p.id;const nodes=nodesByChar[cid]||[];cc[cid]={wb:[],stk:[],sys:'',css:'',memoryEntries:nodes.map(n=>({text:n.content||'',createdAt:n.createdAt||n.lastAccessedAt||0,merged:false,mood:n.mood,tags:n.tags||[],importance:n.importance})),traditionalMemories:[],traditionalMemory:''};}
-    const posts=socialPosts.map(sp=>{const pid=sp.authorCharId||'me';const o={id:sp.id,pid,text:sp.content||'',time:sp.timestamp||0,images:(sp.images||[]).map(x=>typeof x==='string'&&x.startsWith('blobref:')?__legacyBlobUri(entries,x):x),likes:sp.likes||0,views:sp.views||0,title:sp.title||'',tags:sp.tags||[],translation:null};if(pid==='me')o.uid=au;return o;});
-    const diaryList=diaries.map(d=>{const up=d.userPage||{};const md=d.metadata||{};return{id:d.id,pid:d.charId,date:d.date,text:up.text||'',mood:md.xsjMood,title:md.xsjTitle,images:(md.xsjImages||[]).map(x=>typeof x==='string'&&x.startsWith('blobref:')?__legacyBlobUri(entries,x):x),ts:d.timestamp||0,isArchived:d.isArchived,legacy:d};});
-    setTip('正在写入 API 配置…');
-    const api=metadata.apiConfig||{},emb=(metadata.memoryPalaceConfig||{}).embedding||{};
-    const cfg={base:api.baseUrl||'https://api.openai.com/v1',key:api.apiKey||'',model:api.model||'gpt-4o-mini',secondaryBase:'',secondaryKey:'',secondaryModel:'',temp:api.temperature!=null?api.temperature:0.8,hist:30,stream:api.stream!==false,memoryMode:'traditional',embeddingBase:emb.baseUrl||'',embeddingKey:emb.apiKey||'',embeddingModel:emb.model||'text-embedding-3-small',memoryTopK:12,memoryMinScore:0.4,imageEnabled:false,voiceEnabled:!!api.minimaxApiKey,voiceKey:api.minimaxApiKey||'',voiceBase:api.voiceBase||'https://api.minimax.io/v1',voiceModel:api.voiceModel||'speech-02-turbo',voiceId:'female-shaonv',voiceSpeed:1,voiceVol:1,voicePitch:0};
-    const obj={cfg,me:{name:'我',handle:'me',bio:'',avatar:''},userProfiles:[{id:au,name:'我',handle:'me',bio:'',avatar:''}],activeUserProfile:au,personas,chats,chatsByUser:{[au]:chats},memByUser:{[au]:{}},cc,worlds,wbSeen:worlds.map(w=>w.id),posts,diaries:diaryList,apiPresets:[],imagePresets:[],secondaryPresets:[],stickers:[],stickerGroups:['默认'],themes:[],fonts:[],fontPresets:[],fontActive:'sys',fontScale:100,npcs:[],ctcGroups:[],postDecorations:[],desktop:{wallpaper:(metadata.theme&&metadata.theme.wallpaper)||'',icons:{},widgets:[],order:{}},theme:metadata.theme&&metadata.theme.darkMode?'dark':'light',last:metadata.lastActiveCharId||'',memo:'',memoImage:'',memoImageTitle:'备忘录图片',globalPrompt:''};
-    setTip('正在写入本地数据库…');
-    S=Object.assign(DEF(),obj);S.cfg=Object.assign(DEF().cfg,S.cfg||{});
-    const saved=await save();
-    const box=document.getElementById('__legimp');if(box)box.remove();
-    if(!saved)throw new Error('备份已读取，但写入本地数据库失败');
-    toast('导入完成：'+personas.length+' 个联系人、'+Object.values(chats).reduce((a,b)=>a+b.length,0)+' 条消息已绑定到当前账号');
-    setTimeout(()=>location.reload(),600);
-  }catch(e){const box=document.getElementById('__legimp');if(box)box.remove();alert('导入旧版备份失败：'+(e&&e.message||e));}
+    const buf=await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer();
+    return new Uint8Array(buf);
+  }catch(err){throw new Error('解压失败：'+name+'（'+((err&&err.message)||err)+'）');}
 }
-const __impLegacy=document.querySelector('#imp-legacy');if(__impLegacy)__impLegacy.onclick=()=>{const i=document.createElement('input');i.type='file';i.accept='.zip,application/zip';i.onchange=()=>{const f=i.files&&i.files[0];if(f)importLegacyBackup(f);};i.click();};
+function __mimeOf(b){return b[0]===0xff&&b[1]===0xd8?'image/jpeg':b[0]===0x89&&b[1]===0x50?'image/png':b[0]===0x47&&b[1]===0x49?'image/gif':(b[0]===0x52&&b[1]===0x49&&b[8]===0x57&&b[9]===0x45)?'image/webp':b[0]===0x3c?'image/svg+xml':'application/octet-stream';}
+function __b64(b){let s='';const K=0x8000;for(let i=0;i<b.length;i+=K)s+=String.fromCharCode.apply(null,b.subarray(i,i+K));return btoa(s);}
+async function importLegacyBackup(file){
+  const box=document.createElement('div');
+  box.style.cssText='position:fixed;inset:0;z-index:999999;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:24px';
+  box.innerHTML='<div style="max-width:320px;background:#fff;color:#17191c;border-radius:18px;padding:20px;text-align:center;font:15px -apple-system,sans-serif"><div style="font-size:22px">📦</div><div id="__legimp_t" style="margin-top:8px;line-height:1.5">正在读取备份包…</div><div style="margin-top:6px;font-size:12px;color:#888">文件较大时请耐心等待，不要退出</div></div>';
+  document.body.appendChild(box);
+  const tip=t=>{const el=document.getElementById('__legimp_t');if(el)el.textContent=t;};
+  const done=()=>{const b=document.getElementById('__legimp_t')&&document.getElementById('__legimp_t').closest('div');const o=document.querySelector('#__legimp_t')?.parentElement?.parentElement;if(o)o.remove();};
+  try{
+    if(file.size>250*1024*1024)throw new Error('文件超过 250MB，手机内存可能不足');
+    tip('正在读取文件（'+Math.round(file.size/1048576)+'MB）…');
+    const ab=await file.arrayBuffer();
+    tip('正在解析压缩包目录…');
+    const z=__zipDir(ab);
+    const names=[...z.map.keys()];
+    if(!names.some(n=>n.startsWith('stores/')))throw new Error('这不是旧版全量备份包：里面没有 stores/ 目录');
+    const td=new TextDecoder();
+    const readJson=async n=>{const b=await __zipGet(z,n);return b?JSON.parse(td.decode(b)):null;};
+    const loadStore=async prefix=>{
+      const list=names.filter(n=>n.startsWith('stores/'+prefix+'.')&&n.endsWith('.json')).sort();
+      let out=[];for(const n of list){const d=await readJson(n);if(Array.isArray(d))out=out.concat(d);else if(d)out.push(d);}
+      return out;
+    };
+    tip('正在读取 API 与配置…');
+    let metadata={};try{metadata=await readJson('metadata.json')||{};}catch(e){}
+    tip('正在读取角色…');
+    const characters=await loadStore('characters');
+    tip('正在读取聊天记录（可能较慢）…');
+    const messages=await loadStore('messages');
+    if(!characters.length&&!messages.length)throw new Error('包里没有找到角色或聊天记录');
+    tip('正在读取世界书 / 记忆 / 日记…');
+    const worldbooks=await loadStore('worldbooks');
+    const memoryNodes=await loadStore('memoryNodes');
+    const diaries=await loadStore('diaries');
+    const socialPosts=await loadStore('socialPosts');
+    const greetByChar={};
+    for(const m of messages){const md=m.metadata||{};if(m.role==='assistant'&&md.greeting){(greetByChar[m.charId]=greetByChar[m.charId]||[]).push(m.content||'');}}
+    const charHandles=(metadata.socialAppData&&metadata.socialAppData.charHandles)||{};
+    const imgRefOf=m=>{
+      const md=m.metadata||{};
+      if(m.type!=='image')return '';
+      let r=m.content||'';
+      if(typeof r!=='string'||!r.startsWith('blobref:')){r='';for(const k of ['pic','image','url','src']){const v=md[k];if(typeof v==='string'&&(v.startsWith('blobref:')||v.startsWith('data:'))){r=v;break;}}}
+      return typeof r==='string'?(r.startsWith('blobref:')||r.startsWith('data:')?r:''):'';
+    };
+    const need=new Set();
+    const addRef=r=>{if(typeof r==='string'&&r.startsWith('blobref:'))need.add(r.slice(8));};
+    for(const c of characters)addRef(c.avatar);
+    for(const m of messages){const r=imgRefOf(m);if(r)addRef(r);}
+    for(const p of socialPosts)(p.images||[]).forEach(addRef);
+    for(const d of diaries)((d.metadata||{}).xsjImages||[]).forEach(addRef);
+    const cache=new Map();
+    if(need.size){
+      let i=0;
+      for(const id of need){
+        i++;if(i%10===0)tip('正在解压图片 '+i+'/'+need.size+'…');
+        try{
+          const b=await __zipGet(z,'blobs/'+id);
+          cache.set(id,b&&b.length?('data:'+__mimeOf(b)+';base64,'+__b64(b)):'');
+        }catch(e){cache.set(id,'');}
+      }
+    }
+    const uriOf=ref=>{
+      if(typeof ref!=='string'||!ref.startsWith('blobref:'))return ref||'';
+      const v=cache.get(ref.slice(8));
+      return v===undefined?ref:v;
+    };
+    tip('正在整理联系人…');
+    const au=(typeof S!=='undefined'&&S.activeUserProfile)||'u1';
+    const personas=[],seen=new Set();
+    for(const c of characters){
+      const cid=c.id;seen.add(cid);
+      const handles=charHandles[cid]||[];
+      const handle=(handles[0]&&handles[0].handle)||'';
+      let prompt=c.systemPrompt||'';
+      const wv=c.worldview||'';
+      if(wv&&wv.trim())prompt=prompt?(prompt+'\n\n'+wv):wv;
+      personas.push({id:cid,name:c.name||cid,handle,bio:c.description||'',prompt,greet:(greetByChar[cid]||[]).join('\n'),avatar:uriOf(c.avatar||''),boundUser:au,group:''});
+    }
+    for(const m of messages){
+      const cid=m.charId;
+      if(cid&&!seen.has(cid)){
+        seen.add(cid);
+        personas.push({id:cid,name:String(cid).replace(/_/g,' ').trim()||cid,handle:cid,bio:'（迁移自旧备份的内置角色）',prompt:'',greet:(greetByChar[cid]||[]).join('\n'),avatar:'',boundUser:au,group:''});
+      }
+    }
+    tip('正在整理聊天记录…');
+    const byChar={};
+    for(const m of messages){(byChar[m.charId]=byChar[m.charId]||[]).push(m);}
+    for(const cid in byChar)byChar[cid].sort((a,b)=>((a.timestamp||0)-(b.timestamp||0))||((a.id||0)-(b.id||0)));
+    const mapMsg=m=>{
+      const md=m.metadata||{};
+      let c=m.content==null?'':String(m.content);
+      const out={role:m.role||'assistant',content:c,t:m.timestamp||0};
+      if(m.type==='image'){
+        let r=c.startsWith('blobref:')?c:'';
+        if(!r)for(const k of ['pic','image','url','src']){const v=md[k];if(typeof v==='string'&&(v.startsWith('blobref:')||v.startsWith('data:')||/^https?:\/\//.test(v))){r=v;break;}}
+        if(r){const u=uriOf(r);if(u&&u.indexOf('data:image')===0)out.image=u;}
+        out.content=md.xsjText||(out.image?'':'[图片]');
+      }else if(m.type==='emoji'){
+        const u=c.startsWith('blobref:')?uriOf(c):'';
+        if(u&&u.indexOf('data:image')===0){out.image=u;out.content='';}
+        else out.content='[表情]';
+      }else if(m.type==='voice'){
+        out.content=c.startsWith('blobref:')?'[语音]':c;
+      }else if(c.startsWith('blobref:')){
+        out.content='[附件]';
+      }
+      if(md.greeting)out.greeting=true;
+      if(md.replyTo)out.quote={text:String(md.replyTo).slice(0,200)};
+      return out;
+    };
+    const chats={};
+    for(const cid in byChar)chats[cid]=byChar[cid].map(mapMsg);
+    tip('正在整理世界书与记忆…');
+    const worlds=worldbooks.map(wb=>{
+      const kr=wb.key||[];
+      const keys=Array.isArray(kr)?kr.filter(Boolean).join(','):String(kr||'');
+      return {id:wb.id,title:wb.title||'未命名世界书',content:wb.content||'',keys,on:!wb.disable,trigger:(wb.constant||!keys)?'global':'keyword',scope:'global',position:'after',contacts:[]};
+    });
+    const nodesByChar={};
+    for(const n of memoryNodes)(nodesByChar[n.charId]=nodesByChar[n.charId]||[]).push(n);
+    const cc={};
+    for(const p of personas){
+      const nodes=nodesByChar[p.id]||[];
+      cc[p.id]={wb:[],stk:[],sys:'',css:'',memoryEntries:nodes.map(n=>({text:n.content||'',createdAt:n.createdAt||n.lastAccessedAt||0,merged:false,mood:n.mood,tags:n.tags||[],importance:n.importance})),traditionalMemories:[],traditionalMemory:''};
+    }
+    const posts=socialPosts.map(sp=>{
+      const pid=sp.authorCharId||'me';
+      const o={id:sp.id,pid,text:sp.content||'',time:sp.timestamp||0,images:(sp.images||[]).map(uriOf),likes:sp.likes||0,views:sp.views||0,title:sp.title||'',tags:sp.tags||[],translation:null};
+      if(pid==='me')o.uid=au;
+      return o;
+    });
+    const diaryList=diaries.map(d=>{
+      const up=d.userPage||{},md=d.metadata||{};
+      return {id:d.id,pid:d.charId,date:d.date,text:up.text||'',mood:md.xsjMood,title:md.xsjTitle,images:(md.xsjImages||[]).map(uriOf),ts:d.timestamp||0,isArchived:d.isArchived,legacy:d};
+    });
+    tip('正在写入 API 配置…');
+    const api=metadata.apiConfig||{},emb=(metadata.memoryPalaceConfig||{}).embedding||{};
+    const cfg={
+      base:api.baseUrl||'https://api.openai.com/v1',key:api.apiKey||'',model:api.model||'gpt-4o-mini',
+      secondaryBase:'',secondaryKey:'',secondaryModel:'',
+      temp:api.temperature!=null?api.temperature:0.8,hist:30,stream:api.stream!==false,
+      memoryMode:'traditional',embeddingBase:emb.baseUrl||'',embeddingKey:emb.apiKey||'',embeddingModel:emb.model||'text-embedding-3-small',
+      memoryTopK:12,memoryMinScore:0.4,imageEnabled:false,
+      voiceEnabled:!!api.minimaxApiKey,voiceKey:api.minimaxApiKey||'',voiceBase:'https://api.minimax.io/v1',voiceModel:'speech-02-turbo',
+      voiceId:'female-shaonv',voiceSpeed:1,voiceVol:1,voicePitch:0
+    };
+    const obj={
+      cfg,me:{name:'我',handle:'me',bio:'',avatar:''},
+      userProfiles:[{id:au,name:'我',handle:'me',bio:'',avatar:''}],
+      activeUserProfile:au,personas,chats,chatsByUser:{[au]:chats},memByUser:{[au]:{}},cc,worlds,
+      wbSeen:worlds.map(w=>w.id),posts,diaries:diaryList,
+      apiPresets:[],imagePresets:[],secondaryPresets:[],stickers:[],stickerGroups:['默认'],
+      themes:[],fonts:[],fontPresets:[],fontActive:'sys',fontScale:100,npcs:[],ctcGroups:[],postDecorations:[],
+      desktop:{wallpaper:(metadata.theme&&metadata.theme.wallpaper)||'',icons:{},widgets:[],order:{}},
+      theme:(metadata.theme&&metadata.theme.darkMode)?'dark':'light',
+      last:metadata.lastActiveCharId||'',memo:'',memoImage:'',memoImageTitle:'备忘录图片',globalPrompt:''
+    };
+    let __totalMsg=0;for(const k in chats)__totalMsg+=chats[k].length;
+    tip('正在写入本地数据库（'+__totalMsg+' 条消息，首次导入可能需要 1-2 分钟，请勿退出）…');
+    S=Object.assign(DEF(),obj);
+    S.cfg=Object.assign(DEF().cfg,S.cfg||{});
+    const saved=await save();
+    if(box&&box.parentNode)box.parentNode.removeChild(box);
+    if(!saved)throw new Error('备份已读取，但写入本地数据库失败（可能是空间不足）');
+    const totalMsg=Object.keys(chats).reduce((a,k)=>a+chats[k].length,0);
+    toast('导入完成：'+personas.length+' 个联系人、'+totalMsg+' 条消息已绑定到当前账号');
+    setTimeout(()=>location.reload(),800);
+  }catch(e){
+    if(box&&box.parentNode)box.parentNode.removeChild(box);
+    alert('导入旧版备份失败：'+((e&&e.message)||e));
+  }
+}
+(function(){
+  const btn=document.querySelector('#imp-legacy');
+  if(!btn)return;
+  btn.onclick=()=>{
+    const i=document.createElement('input');
+    i.type='file';i.accept='.zip,application/zip,application/x-zip-compressed';
+    i.onchange=()=>{const f=i.files&&i.files[0];if(f)importLegacyBackup(f);};
+    i.click();
+  };
+})();
 
 $$('[data-ic]').forEach(e=>e.innerHTML=ic(e.dataset.ic));
 $('#smile').innerHTML=ic('sm');$('#send').innerHTML=ic('up');
