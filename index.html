@@ -3114,7 +3114,7 @@ setTimeout(function(){finish(false)},7600);
       <button class="ios-row" data-setting-section="prompt"><span class="ios-icon" aria-hidden="true"><svg viewBox="0 0 24 24" class="filled"><path d="M12 2.5 14.4 9.6 21.5 12l-7.1 2.4L12 21.5l-2.4-7.1L2.5 12l7.1-2.4L12 2.5Z"/></svg></span><span>AI 扮演提示词</span><span class="chev">›</span></button><button class="ios-row" data-setting-section="memory"><span class="ios-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h8"/></svg></span><span>记忆模式</span><span class="ios-value" id="ios-memory-mode">传统记忆</span><span class="chev">›</span></button>
       <button class="ios-row" data-setting-section="system"><span class="ios-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg></span><span>系统（保活与通知）</span><span class="chev">›</span></button>
       <button class="ios-row" data-setting-section="fball"><span class="ios-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.2"/></svg></span><span>悬浮球</span><span class="chev">›</span></button>
-      <button class="ios-row" data-setting-section="data"><span class="ios-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v5c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 10v5c0 1.7 3.6 3 8 3s8-1.3 8-3v-5M4 15v4c0 1.7 3.6 3 8 3s8-1.3 8-3v-4"/></svg></span><span>数据与备份</span><span class="chev">›</span></button>
+      <button class="ios-row" data-setting-section="data"><span class="ios-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v5c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 10v5c0 1.7 3.6 3 8 3s8-1.3 8-3v-5M4 15v4c0 1.7 3.6 3 8 3s8-1.3 8-3v-4"/></svg></span><span>数据与备份</span><span class="chev">›</span></button><button class="ios-row" data-setting-section="netease" type="button"><span class="ios-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M9 15.5c2.5 1 5.5-.5 5.5-3s-3-3.5-4.5-2"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg></span><span>音乐（网易云）</span><span class="chev">›</span></button>
     </div>
     <p class="note" style="padding:0 5px">选择一个分类进行设置。</p>
   </div>
@@ -3247,6 +3247,7 @@ setTimeout(function(){finish(false)},7600);
       <button class="btn fill" id="save-imageapi">保存生图设置</button>
     </div>
   </div>
+  <div class="body settings-sub" id="settings-netease" style="display:none"><div class="cap">网易云音乐</div><p class="note">用网易云 App 扫码登录后可以同步歌单。手机直连网易云 API 会被跨域挡住，所以建议填下面那个代理地址（和 MCP 用同一个 Netlify 函数）。</p><div class="card" id="ne-box"></div></div>
   <div class="body settings-sub" id="settings-data" style="display:none">
     <div class="cap">数据与备份</div><div class="card">
       <button class="btn" id="exp" style="margin-top:0">导出 JSON 备份</button><button class="btn" id="expzip">导出 ZIP 备份</button><button class="btn" id="imp">导入 JSON / ZIP 备份</button><button class="btn fill" id="imp-legacy" type="button" style="width:100%">导入旧版全量备份（.zip：聊天记录 / 记忆 / 表情包）</button>
@@ -8435,6 +8436,137 @@ window.__sbSchedule = sbSchedule;
 
 /* mw-kill-badge */
 (function(){var kill=function(){try{document.querySelectorAll('a[href*="netlify.com"],[id*="netlify-badge"],[class*="netlify-badge"],[id*="netlify-drawer"],iframe[src*="netlify"]').forEach(function(e){try{var cs=getComputedStyle(e);if(e.tagName==="IFRAME"||cs.position==="fixed"||cs.position==="absolute"||Number(cs.zIndex)>50)e.remove()}catch(_){}});var top=document.body.children;for(var i=top.length-1;i>=0;i--){var el=top[i];try{var cs2=getComputedStyle(el);var txt=(el.textContent||"").slice(0,80);if((cs2.position==="fixed"||cs2.position==="sticky"||cs2.position==="absolute")&&/powered by netlify|netlify/i.test(txt)&&el.tagName!=="SCRIPT"&&el.tagName!=="STYLE"){el.remove();continue}if(/powered by netlify/i.test(txt)){for(var j=el.children.length-1;j>=0;j--){var c=el.children[j];if(/powered by netlify/i.test((c.textContent||"").slice(0,60))&&(c.tagName==="A"||c.tagName==="DIV"))c.remove()}}}catch(_){}}}catch(_){}};kill();setTimeout(kill,800);setTimeout(kill,2500);setTimeout(kill,6000);try{new MutationObserver(function(){kill()}).observe(document.body,{childList:true,subtree:true})}catch(_){}})();
+/* ==== netease ==== */
+/* ===================== 网易云音乐（扫码登录 + 歌单同步） ===================== */
+function neCfg() {
+  S.cfg.ne = (S.cfg.ne && typeof S.cfg.ne === 'object') ? S.cfg.ne : {};
+  const c = S.cfg.ne;
+  const def = { api: 'https://music-api.gdstudio.xyz/api.php', proxy: '', cookie: '', uid: '', playlists: [] };
+  Object.keys(def).forEach((k) => { if (c[k] === undefined) c[k] = def[k] });
+  if (!Array.isArray(c.playlists)) c.playlists = [];
+  return c;
+}
+function neProxyBase() {
+  const c = neCfg();
+  const p = String(c.proxy || S.cfg.mcpProxy || '').replace(/\/+$/, '');
+  if (!p) return '';
+  return /\/functions\//.test(p) || /\/api\/mcp$/.test(p) ? p : p + '/api/mcp';
+}
+async function neCall(path, params) {
+  const c = neCfg();
+  const base = String(c.api || '').replace(/\/+$/, '');
+  if (!base) throw new Error('请先填写网易云 API 地址');
+  const qs = new URLSearchParams(Object.assign({}, params || {})).toString();
+  const target = base + (path.startsWith('/') ? path : '/' + path) + (qs ? (base.includes('?') ? '&' : '?') + qs : '');
+  const proxy = neProxyBase();
+  if (proxy) {
+    const body = { url: target, method: 'GET', headers: { Cookie: c.cookie || '' } };
+    const r = await fetch(proxy, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const t = await r.text();
+    try { return JSON.parse(t) } catch (e) { throw new Error('返回不是 JSON：' + t.slice(0, 120)) }
+  }
+  const r = await fetch(target, { headers: c.cookie ? { Cookie: c.cookie } : {} });
+  const t = await r.text();
+  try { return JSON.parse(t) } catch (e) { throw new Error('返回不是 JSON：' + t.slice(0, 120)) }
+}
+function neRender() {
+  const box = document.querySelector('#ne-box');
+  if (!box) return;
+  const c = neCfg();
+  box.innerHTML = '<label style="margin-top:0">网易云 API 地址</label>'
+    + '<input id="ne-api" placeholder="https://你的-api/api.php 或 http://music.163.com" value="' + esc(c.api || '') + '" autocomplete="off" autocapitalize="off">'
+    + '<label>代理地址（手机直连被跨域挡时填）</label>'
+    + '<input id="ne-proxy" placeholder="https://linxxno.netlify.app/.netlify/functions/proxy" value="' + esc(c.proxy || '') + '" autocomplete="off" autocapitalize="off">'
+    + '<div class="mc-row" style="display:flex;gap:8px;margin-top:10px"><button class="btn" id="ne-save" type="button">保存</button><button class="btn fill" id="ne-qr" type="button">扫码登录</button><button class="btn" id="ne-lists" type="button">同步歌单</button><button class="btn" id="ne-test" type="button">测试连接</button></div>'
+    + '<div id="ne-qrbox" style="margin-top:12px"></div>'
+    + '<p class="note" id="ne-out">' + (c.cookie ? '已登录（Cookie 已保存）' : '未登录') + '</p>'
+    + '<div id="ne-lists-box"></div>';
+  const out = (t) => { const el = document.querySelector('#ne-out'); if (el) el.textContent = t };
+  const read = () => {
+    const g = (s) => String((document.querySelector(s) || {}).value || '').trim();
+    c.api = g('#ne-api').replace(/\/+$/, '');
+    c.proxy = g('#ne-proxy').replace(/\/+$/, '');
+    save();
+  };
+  document.querySelector('#ne-save').onclick = () => { read(); out('已保存') };
+  document.querySelector('#ne-test').onclick = async () => {
+    read(); out('测试中…');
+    try {
+      const r = await neCall('/search', { keywords: '测试', limit: 1, type: 1 });
+      const n = (r && r.result && r.result.songs && r.result.songs.length) || 0;
+      out(n ? '连接成功，能搜到结果' : ('有响应但没搜到歌曲：' + JSON.stringify(r).slice(0, 120)));
+    } catch (e) { out('失败：' + ((e && e.message) || e)) }
+  };
+  document.querySelector('#ne-qr').onclick = async () => {
+    read();
+    const qrbox = document.querySelector('#ne-qrbox');
+    qrbox.innerHTML = '<p class="note">正在获取二维码…</p>';
+    try {
+      const k = await neCall('/login/qr/key', { timestamp: Date.now() });
+      const key = (k && k.data && k.data.unikey) || '';
+      if (!key) throw new Error('没拿到 unikey：' + JSON.stringify(k).slice(0, 120));
+      const q = await neCall('/login/qr/create', { key, qrimg: 'true', timestamp: Date.now() });
+      const img = q && q.data && q.data.qrimg;
+      if (!img) throw new Error('没拿到二维码');
+      qrbox.innerHTML = '<div style="text-align:center"><img src="' + img + '" alt="登录二维码" style="width:200px;height:200px;border-radius:12px;background:#fff;padding:8px"><p class="note">用网易云 App 扫码，然后在手机上确认登录</p></div>';
+      out('等待扫码…');
+      let done = false;
+      for (let i = 0; i < 40 && !done; i++) {
+        await new Promise((r) => setTimeout(r, 3000));
+        const s = await neCall('/login/qr/check', { key, timestamp: Date.now() });
+        const code = s && s.code;
+        if (code === 800) { out('二维码已过期，请重新点扫码登录'); break }
+        if (code === 801) { out('等待扫码…'); continue }
+        if (code === 802) { out('已扫码，等待手机确认…'); continue }
+        if (code === 803) {
+          done = true;
+          const ck = (s && s.cookie) || '';
+          if (ck) { c.cookie = ck; save() }
+          out('登录成功！Cookie 已保存');
+          qrbox.innerHTML = '<p class="note">已登录，可以点「同步歌单」。</p>';
+          break;
+        }
+      }
+    } catch (e) { qrbox.innerHTML = ''; out('登录失败：' + ((e && e.message) || e)) }
+  };
+  document.querySelector('#ne-lists').onclick = async () => {
+    read(); out('拉取歌单…');
+    try {
+      let uid = c.uid;
+      if (!uid) {
+        const acc = await neCall('/user/account', { timestamp: Date.now() });
+        uid = (acc && acc.account && acc.account.id) || (acc && acc.profile && acc.profile.userId) || '';
+        if (uid) { c.uid = String(uid); save() }
+      }
+      if (!uid) throw new Error('还没登录或拿不到用户 ID，请先扫码登录');
+      const r = await neCall('/user/playlist', { uid, limit: 100, timestamp: Date.now() });
+      const list = (r && r.playlist) || [];
+      c.playlists = list.map((p) => ({ id: p.id, name: p.name, count: p.trackCount, cover: p.coverImgUrl }));
+      save();
+      document.querySelector('#ne-lists-box').innerHTML = list.length
+        ? '<div class="cap" style="margin-top:14px">歌单（' + list.length + '）</div>' + list.map((p) => '<div style="display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)"><img src="' + esc(p.coverImgUrl || '') + '" style="width:44px;height:44px;border-radius:8px;object-fit:cover;background:#eee"><div style="flex:1;min-width:0"><div style="font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(p.name || '') + '</div><div class="note" style="margin:2px 0 0">' + (p.trackCount || 0) + ' 首</div></div></div>').join('')
+        : '<p class="note">没有拿到歌单</p>';
+      out('已同步 ' + list.length + ' 个歌单');
+    } catch (e) { out('同步失败：' + ((e && e.message) || e)) }
+  };
+  if (c.playlists && c.playlists.length) {
+    document.querySelector('#ne-lists-box').innerHTML = '<div class="cap" style="margin-top:14px">歌单（' + c.playlists.length + '）</div>'
+      + c.playlists.map((p) => '<div style="display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)"><img src="' + esc(p.cover || '') + '" style="width:44px;height:44px;border-radius:8px;object-fit:cover;background:#eee"><div style="flex:1;min-width:0"><div style="font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(p.name || '') + '</div><div class="note" style="margin:2px 0 0">' + (p.count || 0) + ' 首</div></div></div>').join('');
+  }
+}
+(function () {
+  const box = document.querySelector('#v-settings');
+  if (!box) return;
+  try {
+    const orig = R.settings;
+    R.settings = () => {
+      try { orig() } catch (e) { }
+      try { if (document.querySelector('#settings-netease') && document.querySelector('#settings-netease').style.display !== 'none') neRender() } catch (e) { }
+    };
+  } catch (e) { }
+  box.querySelectorAll('[data-setting-section="netease"]').forEach((b) => b.addEventListener('click', () => setTimeout(() => { try { neRender() } catch (e) { } }, 60)));
+})();
+
 applyTheme();sIcon();rHome();
 /* v60: iOS fullscreen, keep-alive, banners */
 function xsjHex(c){const m=String(c).match(/rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)(?:[,\s\/]+([\d.]+))?/);if(!m)return'';if(m[4]!==undefined&&parseFloat(m[4])<1)return'';return'#'+[1,2,3].map(i=>('0'+(+m[i]).toString(16)).slice(-2)).join('')}
