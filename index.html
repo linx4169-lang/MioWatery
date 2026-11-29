@@ -3171,7 +3171,7 @@ setTimeout(function(){finish(false)},7600);
 <div style="display:flex;gap:8px;margin-top:10px"><button class="btn" id="pull-sec-models" type="button" style="white-space:nowrap;margin:0">拉取模型列表</button></div><label style="margin-top:10px">可选模型（点击选择）</label><select id="c-sec-model-select" style="width:100%;padding:13px;border:1px solid var(--line);border-radius:12px;background:var(--fld);color:var(--text)"><option value="">先拉取模型列表</option></select><p class="note" id="sec-models-result">地址和 Key 留空即使用主 API。拉取模型列表后可从下面选一个。</p>
 <div style="display:none"><label>已保存的副 API 预设</label><div style="display:flex;gap:8px;align-items:center"><select id="sec-preset-select" style="flex:1;min-width:0;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--fld);color:var(--text)"><option value="">选择已保存预设</option></select><button class="btn" id="sec-preset-load" type="button" style="margin:0">使用</button></div><div style="margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--fld)"><label for="sec-preset-name" style="display:block;margin:0 0 7px;font-weight:600;color:var(--text)">新预设名称</label><input id="sec-preset-name" type="text" autocomplete="off" placeholder="例如：便宜的总结模型" style="display:block;width:100%;box-sizing:border-box;min-width:0;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--text);font-size:16px"><div style="display:flex;gap:8px;margin-top:10px"><button class="btn fill" id="sec-preset-save" type="button" style="flex:1">保存为预设</button><button class="btn" id="sec-preset-delete" type="button">删除所选</button></div></div></div><div class="cap" style="margin-top:16px">副 API 预设</div><div id="pz-sec"></div>
       <label>温度（Temperature）</label><input id="c-temp" type="number" step="0.1" min="0" max="2">
-      <label>上下文消息条数</label><input id="c-hist" type="number" min="0" max="100">
+      <label>上下文轮数：<b id="c-hist-v">60</b> 轮</label><input id="c-hist" type="range" min="2" max="200" step="1" style="width:100%;padding:0;border:0;background:none"><p class="note" id="c-hist-note">一轮 = 你说一句 + 角色回一句。只保留最近这么多轮原文，拖动即时保存。</p>
       <label class="chk" style="margin-top:16px"><input type="checkbox" id="c-stream">流式输出</label>
       <label class="chk" style="margin-top:10px"><input type="checkbox" id="c-rsn">显示思维链（模型返回时才有）</label>
 </div>
@@ -3284,7 +3284,7 @@ se:'<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',mn:'<path d="M4
 const ic=(k,f)=>`<svg viewBox="0 0 24 24" fill="${f?'currentColor':'none'}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${I[k]}</svg>`;
 const BADGE='<svg class="bd" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" style="fill:var(--ink)"/><path d="M7.5 12.5l3 3 6-6.5" fill="none" style="stroke:var(--bg)" stroke-width="2.2"/></svg>';
 
-const DEF=()=>({cfg:{base:'https://api.openai.com/v1',key:'',model:'gpt-4o-mini',secondaryBase:'',secondaryKey:'',secondaryModel:'',temp:.8,hist:30,stream:true,memoryMode:'traditional',embeddingBase:'',embeddingKey:'',embeddingModel:'text-embedding-3-small',memoryTopK:12,memoryMinScore:0.4,imageEnabled:false,imageProvider:'gpt',imageBase:'https://api.openai.com/v1',imageKey:'',imageModel:'gpt-image-1',gptPositive:'',gptNegative:'',gptDetail:'',gptSize:'1024x1024',gptQuality:'auto',gptStyle:'',gptN:1,naiBase:'https://image.novelai.net',naiKey:'',naiModel:'nai-diffusion-4-full',naiPositive:'',naiNegative:'',naiDetail:'',naiWidth:832,naiHeight:1216,naiScale:5,naiSteps:28,naiSampler:'k_euler_ancestral',naiCfgRescale:0,naiSeed:'',naiSm:false,naiSmDyn:false,voiceEnabled:false,voiceBase:'https://api.minimax.io/v1',voiceKey:'',voiceGroupId:'',voiceModel:'speech-2.8-hd',voiceId:'female-shaonv',voiceSpeed:1,voiceVol:1,voicePitch:0},
+const DEF=()=>({cfg:{base:'https://api.openai.com/v1',key:'',model:'gpt-4o-mini',secondaryBase:'',secondaryKey:'',secondaryModel:'',temp:.8,hist:60,stream:true,memoryMode:'traditional',embeddingBase:'',embeddingKey:'',embeddingModel:'text-embedding-3-small',memoryTopK:12,memoryMinScore:0.4,imageEnabled:false,imageProvider:'gpt',imageBase:'https://api.openai.com/v1',imageKey:'',imageModel:'gpt-image-1',gptPositive:'',gptNegative:'',gptDetail:'',gptSize:'1024x1024',gptQuality:'auto',gptStyle:'',gptN:1,naiBase:'https://image.novelai.net',naiKey:'',naiModel:'nai-diffusion-4-full',naiPositive:'',naiNegative:'',naiDetail:'',naiWidth:832,naiHeight:1216,naiScale:5,naiSteps:28,naiSampler:'k_euler_ancestral',naiCfgRescale:0,naiSeed:'',naiSm:false,naiSmDyn:false,voiceEnabled:false,voiceBase:'https://api.minimax.io/v1',voiceKey:'',voiceGroupId:'',voiceModel:'speech-2.8-hd',voiceId:'female-shaonv',voiceSpeed:1,voiceVol:1,voicePitch:0},
   me:{name:'我',handle:'me',bio:'',avatar:''},
   personas:[{id:'p1',name:'默认',handle:'',bio:'',prompt:'你是一个温柔、简洁的聊天伙伴，用自然的口语回复。',greet:'',avatar:''}],
   worlds:[],apiPresets:[],chats:{},posts:[],memo:'',memoImage:'',memoImageTitle:'备忘录图片',desktop:{wallpaper:'',icons:{},widgets:[],order:{}},last:'',theme:'light',stickers:[],cc:{},themes:[],globalPrompt:'',userProfiles:[],activeUserProfile:'',diaries:[],postDecorations:[],
@@ -3795,7 +3795,7 @@ function build(p,h,split,opt){
   const rc=dailyRecall(cc);if(rc)tail+='\n\n'+rc;
   if(h&&h.length)tail+='\n\n'+TIME_RULE(h);
   tail=tail.trim();
-  const o=[],hs=h.slice(-(+S.cfg.hist||30)).filter(m=>!banBad(m));hs.forEach((m,k)=>{const pm=hs[k-1],mk=!m.t?'':(!pm||!pm.t)?'['+tsAI(m.t)+']\n':(m.t-pm.t>=TS_GAP?tsMark(m.t,pm.t)+'\n':'');const l=o[o.length-1];if(l&&l.role===m.role){const tx=mk+qc(m);if(!m.image&&!Array.isArray(l.content))l.content+='\n'+tx;else{const ps=Array.isArray(l.content)?l.content.slice():[{type:'text',text:String(l.content||'')}];if(m.image)ps.push({type:'text',text:'\n'+(tx||'用户发送了一张图片，请结合图片内容回复。')},{type:'image_url',image_url:{url:m.image}});else ps.push({type:'text',text:'\n'+tx});l.content=ps}}else o.push({role:m.role,content:m.image?[{type:'text',text:mk+(qc(m)||'用户发送了一张图片，请结合图片内容回复。')},{type:'image_url',image_url:{url:m.image}}]:qc(m)})});
+  const o=[],hs=__ctxSlice(h,+S.cfg.hist||60).filter(m=>!banBad(m));hs.forEach((m,k)=>{const pm=hs[k-1],mk=!m.t?'':(!pm||!pm.t)?'['+tsAI(m.t)+']\n':(m.t-pm.t>=TS_GAP?tsMark(m.t,pm.t)+'\n':'');const l=o[o.length-1];if(l&&l.role===m.role){const tx=mk+qc(m);if(!m.image&&!Array.isArray(l.content))l.content+='\n'+tx;else{const ps=Array.isArray(l.content)?l.content.slice():[{type:'text',text:String(l.content||'')}];if(m.image)ps.push({type:'text',text:'\n'+(tx||'用户发送了一张图片，请结合图片内容回复。')},{type:'image_url',image_url:{url:m.image}});else ps.push({type:'text',text:'\n'+tx});l.content=ps}}else o.push({role:m.role,content:m.image?[{type:'text',text:mk+(qc(m)||'用户发送了一张图片，请结合图片内容回复。')},{type:'image_url',image_url:{url:m.image}}]:qc(m)})});
   const out=[{role:'system',content:sys},...o];
   if(split){if(tail)out.push({role:'system',content:tail});return out}
   if(tail)out[0].content+='\n\n'+tail;return out;
@@ -7304,7 +7304,7 @@ $('#save-imageapi').onclick=()=>{S.cfg.imageProvider=ip.value;Object.entries(fie
    finally{tb.disabled=false;tb.textContent='测试生图配置'}}}
  }
   const pullBtn=$('#pull-models');if(pullBtn)pullBtn.onclick=async()=>{const base=$('#c-base').value.trim().replace(/\/+$/,'');const key=$('#c-key').value.trim();const out=$('#models-result');if(!base)return toast('请先填写接口地址');if(!key)return toast('请先填写 API Key');pullBtn.disabled=true;pullBtn.textContent='拉取中…';out.textContent='正在获取模型列表…';try{const res=await fetch(base+'/models',{headers:{Authorization:'Bearer '+key}});if(!res.ok)throw new Error('HTTP '+res.status+'：'+(await res.text()).slice(0,180));const json=await res.json();const models=Array.isArray(json.data)?json.data.map(x=>x.id).filter(Boolean):Array.isArray(json.models)?json.models.map(x=>typeof x==='string'?x:x.id).filter(Boolean):[];if(!models.length)throw new Error('接口没有返回可识别的模型列表');models.sort((a,b)=>a.localeCompare(b));const select=$('#c-model-select');select.innerHTML='<option value="">请选择一个模型（共 '+models.length+' 个）</option>'+models.map(id=>'<option value="'+esc(id)+'">'+esc(id)+'</option>').join('');select.onchange=()=>{if(select.value){$('#c-model').value=select.value;S.cfg.model=select.value;save();out.textContent='已选择模型：'+select.value}};const current=$('#c-model').value;if(models.includes(current))select.value=current;else if(models.length===1){select.value=models[0];$('#c-model').value=models[0];S.cfg.model=models[0];save()}out.textContent='已拉取 '+models.length+' 个模型，请点击下方列表选择。';}catch(err){out.textContent='拉取失败：'+err.message+'。请检查接口是否支持 GET /models、API Key 和浏览器跨域（CORS）。'}finally{pullBtn.disabled=false;pullBtn.textContent='拉取模型'}};
-  const presetSelect=$('#api-preset-select');if(presetSelect){const renderPresets=()=>{presetSelect.innerHTML='<option value="">选择已保存预设</option>'+S.apiPresets.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')};renderPresets();$('#api-preset-save').onclick=()=>{const name=$('#api-preset-name').value.trim();if(!name)return toast('先给预设起个名字');const data={base:$('#c-base').value.trim(),key:$('#c-key').value,model:$('#c-model').value.trim(),temp:Number($('#c-temp').value||.8),hist:Number($('#c-hist').value||30),stream:$('#c-stream').checked};const old=S.apiPresets.find(x=>x.name===name);if(old)Object.assign(old,data);else S.apiPresets.push(Object.assign({id:uid(),name},data));save();renderPresets();toast('API 预设已保存')};$('#api-preset-load').onclick=()=>{const x=S.apiPresets.find(x=>x.id===presetSelect.value);if(!x)return toast('请先选择一个预设');['base','key','model','temp','hist','stream'].forEach(k=>{if(k==='stream')$('#c-stream').checked=!!x[k];else $('#c-'+k).value=x[k]??'';S.cfg[k]=x[k]});save();toast('已载入 API 预设')};$('#api-preset-delete').onclick=()=>{const x=S.apiPresets.find(x=>x.id===presetSelect.value);if(!x)return toast('请先选择要删除的预设');if(confirm('删除 API 预设「'+x.name+'」？')){S.apiPresets=S.apiPresets.filter(y=>y.id!==x.id);save();renderPresets();toast('预设已删除')}}}
+  const presetSelect=$('#api-preset-select');if(presetSelect){const renderPresets=()=>{presetSelect.innerHTML='<option value="">选择已保存预设</option>'+S.apiPresets.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')};renderPresets();$('#api-preset-save').onclick=()=>{const name=$('#api-preset-name').value.trim();if(!name)return toast('先给预设起个名字');const data={base:$('#c-base').value.trim(),key:$('#c-key').value,model:$('#c-model').value.trim(),temp:Number($('#c-temp').value||.8),hist:Number($('#c-hist').value||60),stream:$('#c-stream').checked};const old=S.apiPresets.find(x=>x.name===name);if(old)Object.assign(old,data);else S.apiPresets.push(Object.assign({id:uid(),name},data));save();renderPresets();toast('API 预设已保存')};$('#api-preset-load').onclick=()=>{const x=S.apiPresets.find(x=>x.id===presetSelect.value);if(!x)return toast('请先选择一个预设');['base','key','model','temp','hist','stream'].forEach(k=>{if(k==='stream')$('#c-stream').checked=!!x[k];else $('#c-'+k).value=x[k]??'';S.cfg[k]=x[k]});save();toast('已载入 API 预设')};$('#api-preset-delete').onclick=()=>{const x=S.apiPresets.find(x=>x.id===presetSelect.value);if(!x)return toast('请先选择要删除的预设');if(confirm('删除 API 预设「'+x.name+'」？')){S.apiPresets=S.apiPresets.filter(y=>y.id!==x.id);save();renderPresets();toast('预设已删除')}}}
   $$('#c-theme button').forEach(b=>{b.classList.toggle('on',b.dataset.v===S.theme);b.onclick=()=>{S.theme=b.dataset.v;save();applyTheme();rSettings()}});
   {const dti=$('#dtc-input');if(dti){const cur0=(S.desktop&&S.desktop.textColor)||'',smp=document.querySelector('#v-home .app[data-go]'),rgb=c=>{const m=String(c).match(/\d+/g);return m?'#'+m.slice(0,3).map(n=>(+n).toString(16).padStart(2,'0')).join(''):'#111111'};
    dti.value=cur0||rgb(smp?getComputedStyle(smp).color:'rgb(17,17,17)');$('#dtc-state').textContent=cur0?cur0.toUpperCase():'跟随日夜间';
@@ -7661,7 +7661,7 @@ async function xsjImportLegacyZip(file){
       const base=c.baseUrl||c.base||'',key=c.apiKey||c.key||'',model=c.model||'';
       if(!base&&!key)continue;
       pi++;
-      apiPresetList.push({id:'ap'+pi+'_'+Math.random().toString(36).slice(2,6),name:(x.name||('预设'+pi)).slice(0,24),base,key,model,temp:c.temperature!=null?c.temperature:0.8,hist:30,stream:c.stream!==false});
+      apiPresetList.push({id:'ap'+pi+'_'+Math.random().toString(36).slice(2,6),name:(x.name||('预设'+pi)).slice(0,24),base,key,model,temp:c.temperature!=null?c.temperature:0.8,hist:60,stream:c.stream!==false});
     }}
 
     /* ---------------- 合并写入 ---------------- */
@@ -7790,6 +7790,30 @@ function stripVoiceCues(t){
     .replace(/[ \t]{2,}/g,' ')
     .trim();
 }
+
+function __ctxSlice(h,rounds){
+  const n=Math.max(1,Math.min(500,Math.floor(Number(rounds)||60)));
+  const arr=Array.isArray(h)?h:[];
+  let seen=0,start=0;
+  for(let i=arr.length-1;i>=0;i--){
+    if(arr[i]&&arr[i].role==='user'){seen++;if(seen>n){start=i+1;break}}
+  }
+  if(start>0&&arr[start-1]&&arr[start-1].role==='assistant')start--;
+  while(start<arr.length&&arr[start]&&arr[start].role!=='user')start++;
+  return arr.slice(start);
+}
+(function(){
+  try{const ls=localStorage.getItem('xsj_ctx_rounds');if(ls&&!S.cfg.hist)S.cfg.hist=Number(ls)||60}catch(e){}
+  const h=document.querySelector('#c-hist');
+  if(!h)return;
+  const lab=document.querySelector('#c-hist-v');
+  const clamp=v=>Math.max(2,Math.min(200,Math.floor(Number(v)||60)));
+  const sync=()=>{const v=clamp(S.cfg.hist);S.cfg.hist=v;if(lab)lab.textContent=v;h.value=v};
+  sync();
+  const onEdit=()=>{const v=clamp(h.value);S.cfg.hist=v;if(lab)lab.textContent=v;try{localStorage.setItem('xsj_ctx_rounds',String(v))}catch(e){}save()};
+  h.addEventListener('input',onEdit);
+  h.addEventListener('change',onEdit);
+})();
 
 applyTheme();sIcon();rHome();
 /* v60: iOS fullscreen, keep-alive, banners */
@@ -9312,7 +9336,7 @@ function pzMount(sel,spec){
 }
 const pzApi={list:()=>S.apiPresets,sub:p=>(p.model||'未设置模型')+' · '+hostOf(p.base),active:p=>S.cfg.base===p.base&&S.cfg.model===p.model&&S.cfg.key===p.key,
  apply:p=>{['base','key','model','temp','hist','stream'].forEach(k=>{const e=$('#c-'+k);if(k==='stream'){if(e)e.checked=!!p[k]}else if(e)e.value=p[k]??'';S.cfg[k]=p[k]});save()},
- capture:()=>({base:$('#c-base').value.trim(),key:$('#c-key').value,model:$('#c-model').value.trim(),temp:Number($('#c-temp').value||.8),hist:Number($('#c-hist').value||30),stream:$('#c-stream').checked}),
+ capture:()=>({base:$('#c-base').value.trim(),key:$('#c-key').value,model:$('#c-model').value.trim(),temp:Number($('#c-temp').value||.8),hist:Number($('#c-hist').value||60),stream:$('#c-stream').checked}),
  add:p=>S.apiPresets.push(p),remove:p=>{S.apiPresets=S.apiPresets.filter(x=>x.id!==p.id)}};
 const pzSec={list:()=>S.secondaryPresets,sub:p=>(p.model||'沿用主模型')+' · '+hostOf(p.base||S.cfg.base),active:p=>(S.cfg.secondaryBase||'')===(p.base||'')&&(S.cfg.secondaryModel||'')===(p.model||'')&&(S.cfg.secondaryKey||'')===(p.key||''),
  apply:p=>{[['base','c-secondary-base','secondaryBase'],['key','c-secondary-key','secondaryKey'],['model','c-secondary-model','secondaryModel']].forEach(([k,id,ck])=>{const e=$('#'+id);if(e)e.value=p[k]||'';S.cfg[ck]=p[k]||''});save()},
