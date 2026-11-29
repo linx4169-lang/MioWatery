@@ -6679,7 +6679,7 @@ function rChatMemory(){
   const vecShow=vecList.slice(-60).reverse();
   $('#cbody').innerHTML=`<div class="is-wrap mem2 mem3">
   <div class="is-g m3-hero">
-    <div style="margin:10px 0 4px"><button class="mm-b" id="cs-img-clean" type="button" style="width:100%">清理聊天图片（保留文字，只删图片释放空间）</button></div><div class="m3-stats"><div><b>${(function(){try{const _h=S.chats[cur]||[];const _r=+S.cfg.hist||100;return __ctxSlice(_h,_r).length}catch(e){return "?"}})()}</b><span>实际带入条数</span></div><div><b>${+S.cfg.hist||100}</b><span>设定轮数</span></div><div><b>${(S.chats[cur]||[]).length}</b><span>总消息</span></div><div><b>${tradList.length}</b><span>传统记忆</span></div><div><b>${vecList.length}</b><span>向量记忆</span></div></div>
+    <div style="margin:10px 0 4px"><button class="mm-b" id="cs-img-clean" type="button" style="width:100%">清理聊天图片（保留文字，只删图片释放空间）</button></div><div class="is-h">角色专属高级权限</div><div class="is-g"><div class="is-c"><span class="is-t"><b>主动发消息</b><small>允许 TA 定时/离线时主动找你</small></span><span class="is-sw"><input type="checkbox" id="perm-proactive" ${((cc.perm||{}).proactive!==false)?'checked':''}><i></i></span></div><div class="is-c"><span class="is-t"><b>读取设备状态</b><small>让 TA 知道你的电量、前后台、停留时长</small></span><span class="is-sw"><input type="checkbox" id="perm-device" ${((cc.perm||{}).device!==false)?'checked':''}><i></i></span></div><div class="is-c"><span class="is-t"><b>修改聊天备注</b><small>允许 TA 自己改联系人的备注</small></span><span class="is-sw"><input type="checkbox" id="perm-remark" ${((cc.perm||{}).remark!==false)?'checked':''}><i></i></span></div></div><div class="m3-stats"><div><b>${(function(){try{const _h=S.chats[cur]||[];const _r=+S.cfg.hist||100;return __ctxSlice(_h,_r).length}catch(e){return "?"}})()}</b><span>实际带入条数</span></div><div><b>${+S.cfg.hist||100}</b><span>设定轮数</span></div><div><b>${(S.chats[cur]||[]).length}</b><span>总消息</span></div><div><b>${tradList.length}</b><span>传统记忆</span></div><div><b>${vecList.length}</b><span>向量记忆</span></div></div>
     <div class="m3-mode"><i class="m3-dot"></i><b>${mode==='vector'?'向量模式':'传统模式'}</b><span>每次注入最近 ${Math.min(NOTE_KEEP,norm.length)} 张纸条${mode==='vector'?' + 语义检索':''}</span></div>
   </div>
 
@@ -6739,6 +6739,7 @@ function rChatMemory(){
   $$('#cbody [data-trad-delete]').forEach(b=>b.onclick=()=>{if(!confirm('确定删除这条传统记忆吗？'))return;normalizeTraditional();cc.traditionalMemories=cc.traditionalMemories.filter(x=>x.id!==b.dataset.tradDelete);cc.traditionalMemory=cc.traditionalMemories.map(x=>x.text||'').filter(Boolean).join('\n');save();rChatMemory();const fold=$('#cs-traditional-fold');if(fold)fold.open=true});
   $('#cs-save-summary-instruction').onclick=()=>{cc.summaryInstruction=$('#cs-summary-instruction').value;save();toast('自定义总结指令已保存')};
   {const _ic=$('#cs-img-clean');if(_ic)_ic.onclick=()=>{const h=S.chats[cur]||[];const n=h.filter(m=>m&&m.image).length;if(!n)return toast('这个聊天没有图片');if(!confirm('清理 '+n+' 张聊天图片？文字记录会保留，图片不可恢复。'))return;h.forEach(m=>{if(m&&m.image){m.content=((String(m.content||'').trim())?String(m.content).trim()+' ':'')+'[图片已清理]';m.image='';}});save();toast('已清理 '+n+' 张图片');rChatMemory()}};
+  {['proactive','device','remark'].forEach(k=>{const el=$('#perm-'+k);if(!el)return;el.onchange=()=>{cc.perm=cc.perm||{};cc.perm[k]=el.checked;save();toast('已'+(el.checked?'开启':'关闭')+'「'+({proactive:'主动发消息',device:'读取设备状态',remark:'修改备注'})[k]+'」')}});}
   {const _ms=$('#cs-mem-self');if(_ms)_ms.onchange=e=>{cc.memSelf=e.target.checked;save();toast(e.target.checked?'已允许角色自己管理记忆':'已关闭角色自主记忆')}};
   $('#cs-auto-summary').onchange=e=>{cc.autoSummary=e.target.checked;save()};$('#cs-summary-interval').onchange=e=>{cc.summaryInterval=Math.max(20,Math.min(2000,Number(e.target.value)||200));save()};$('#cs-ctx-n').onchange=e=>{const v=Math.round(Number(e.target.value));cc.ctxN=v>0?Math.min(1000,v):0;if(!cc.ctxN)e.target.value='';save();toast(cc.ctxN?'上下文读取 '+cc.ctxN+' 条':'已改用全局设置')};
   $('#cs-summary-now').onclick=async()=>{const btn=$('#cs-summary-now');if(window.__sumBusy)return toast('正在生成中，请稍等');const a=Math.max(1,Number($('#cs-summary-start').value)||1),b=Math.min((S.chats[cur]||[]).length,Number($('#cs-summary-end').value)||((S.chats[cur]||[]).length));if(b<a)return toast('结束序号不能小于起始序号');window.__sumBusy=1;const t0=Date.now(),lab=btn.textContent;btn.disabled=true;btn.style.opacity='.55';const tick=()=>{btn.textContent='生成中… 已等待 '+Math.floor((Date.now()-t0)/1000)+' 秒'};tick();const iv=setInterval(tick,1000);toast('开始生成记忆条目，请稍等，不用重复点击');try{const count=await summarizeRange(cur,a-1,b,false);toast('已生成记忆条目（读取 '+count+' 条消息）');rChatMemory()}catch(e){toast('记忆总结失败：'+e.message)}finally{clearInterval(iv);window.__sumBusy=0;if(btn.isConnected){btn.disabled=false;btn.style.opacity='';btn.textContent=lab}}};
@@ -8611,6 +8612,13 @@ async function neaLoadLists() {
     i.click();
   };
 })();
+/* ==== device state ==== */
+/* 设备状态 */
+window.__dev={bat:null,charging:null,hidden:document.hidden,prevAt:Date.now(),dwell:0};
+try{if(navigator.getBattery){navigator.getBattery().then(b=>{const up=()=>{window.__dev.bat=Math.round(b.level*100);window.__dev.charging=b.charging};up();b.addEventListener('levelchange',up);b.addEventListener('chargingchange',up)})}}catch(e){}
+document.addEventListener('visibilitychange',()=>{const now=Date.now();if(document.hidden){window.__dev.dwell+=now-(window.__dev.prevAt||now)}window.__dev.prevAt=now;window.__dev.hidden=document.hidden});
+function __devCtx(){const d=window.__dev||{};const parts=[];if(d.bat!=null)parts.push('电量 '+(d.charging?'充电中 ':'')+d.bat+'%');parts.push('当前'+(d.hidden?'在后台':'在前台'));if(d.dwell>60000)parts.push('本次已连续在前台 '+Math.round(d.dwell/60000)+' 分钟');return parts.length?'【设备状态】'+parts.join('，')+'。':''}
+
 applyTheme();sIcon();rHome();
 /* v60: iOS fullscreen, keep-alive, banners */
 function xsjHex(c){const m=String(c).match(/rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)(?:[,\s\/]+([\d.]+))?/);if(!m)return'';if(m[4]!==undefined&&parseFloat(m[4])<1)return'';return'#'+[1,2,3].map(i=>('0'+(+m[i]).toString(16)).slice(-2)).join('')}
@@ -8823,7 +8831,7 @@ async function proSend(id){
 function proTick(){
   if(!S.cfg.key||busy||PRO.busy.size)return;const now=Date.now(),hr=new Date().getHours();
   for(const p of S.personas||[]){
-    const cc=CC(p.id);if(!cc.proOn||p.blocked)continue;const h=S.chats[p.id];if(!h||!h.length)continue;
+    const cc=CC(p.id);if((cc.perm||{}).proactive===false)continue;if(!cc.proOn||p.blocked)continue;const h=S.chats[p.id];if(!h||!h.length)continue;
     const iv=(+cc.proMin||60)*60000;if(now-(h[h.length-1].t||0)<iv||now-(cc.proLast||0)<iv)continue;
     if(cc.proQuiet!==false&&(hr>=23||hr<8))continue;
     const seen=new Set();for(let i=h.length-1;i>=0&&h[i].role==='assistant';i--){if(h[i].pro)seen.add(h[i].pro)}if(seen.size>=2)continue;
