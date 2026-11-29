@@ -8154,9 +8154,17 @@ function sbHeaders(c, extra) {
     accept: 'application/json',
   }, extra || {});
 }
+function sbProxyBase(c) {
+  const p = String(c.proxy || '').replace(/\/+$/, '');
+  if (!p) return '';
+  if (/\/api\/sb$/.test(p) || /\/functions\/v1\/\w+$/.test(p)) return p;
+  return p + '/api/sb';
+}
 function sbUrl(c, table, query) {
-  const q = query ? '&' + query : '';
-  if (c.proxy) return String(c.proxy).replace(/\/+$/, '') + '/api/sb?path=/rest/v1/' + table + q;
+  if (c.proxy) {
+    const base = sbProxyBase(c);
+    return base + '?path=/rest/v1/' + table + (query ? '&' + query : '');
+  }
   return String(c.url || '').replace(/\/+$/, '') + '/rest/v1/' + table + (query ? '?' + query : '');
 }
 function sbPayloadString() {
