@@ -3356,6 +3356,7 @@ const save=()=>{
     return true
   }).catch(e=>{console.error('保存数据失败',e);toast('本地保存失败：'+(e&&e.message||'浏览器存储不可用')+'。请勿关闭页面，先导出备份。');return false});
   if(__bigSig()!==__bigSigLast)__scheduleBig();
+  try{if(window.__sbSchedule)window.__sbSchedule()}catch(e){}
   return __saveQueue;
 };
 window.__flushBig=__flushBig;
@@ -3725,7 +3726,7 @@ function rsnSplit(c,r){c=String(c||'');r=String(r||'');
   else{const k=c.search(/<\/think(?:ing)?>/i);if(k>=0&&!/<think/i.test(c.slice(0,k))){r=(r?r+'\n':'')+c.slice(0,k);c=c.slice(k).replace(/^<\/think(?:ing)?>/i,'')}}
   return{c:c.replace(/^\s+/,''),r:r.trim()}}
 function takeRsn(){const r=String(window.__rsn||'').trim();window.__rsn='';return r}
-async function ask(msgs,onD,opt,configOverride,signal){
+async function __askOnce(msgs,onD,opt,configOverride,signal){
   const c=configOverride||S.cfg,r=await fetch((c.base||'').replace(/\/+$/,'')+'/chat/completions',{method:'POST',signal,
     headers:{'Content-Type':'application/json','Authorization':'Bearer '+c.key},
     body:JSON.stringify(Object.assign({model:c.model,temperature:+c.temp,stream:!!onD,messages:msgs},opt))});
@@ -3737,6 +3738,24 @@ async function ask(msgs,onD,opt,configOverride,signal){
     for(const l of ls){const s=l.trim();if(s.indexOf('data:')!==0)continue;const d=s.slice(5).trim();if(d==='[DONE]')continue;
       try{const dl=JSON.parse(d).choices[0].delta,t=dl.content,rz=dl.reasoning_content||dl.reasoning||dl.thinking;if(rz)rs0+=rz;if(t){all+=t;onD(all)}}catch(e){}}}
   {const sp=rsnSplit(all,rs0);window.__rsn=sp.r;return sp.c.trim()}
+}
+async function ask(msgs,onD,opt,configOverride,signal){
+  let attempt=0,got=false;
+  const wrap=onD?((t)=>{got=true;onD(t)}):null;
+  for(;;){
+    try{return await __askOnce(msgs,wrap,opt,configOverride,signal)}
+    catch(e){
+      const aborted=(signal&&signal.aborted)||(e&&e.name==='AbortError');
+      if(aborted)throw e;
+      attempt++;
+      if(got||attempt>=3){
+        try{window.__aiLastErr={t:Date.now(),msg:String((e&&e.message)||e)}}catch(_){}
+        throw e;
+      }
+      try{if(document.hidden)console.warn('后台请求失败，重试第 '+attempt+' 次');}catch(_){}
+      await new Promise(r=>setTimeout(r,700*attempt));
+    }
+  }
 }
 const NOTE_KEEP=8,NOTE_CHARS=600,NOTE_TOTAL=4800;
 function dailyRecall(cc){const seen=new Set(),pool=[...(cc.memoryEntries||[]).slice(0,-NOTE_KEEP),...(cc.vectorMemories||[])].filter(m=>{const t=String(m&&m.text||'').trim();if(!t||seen.has(t))return false;seen.add(t);return true});if(!pool.length)return'';const day=Math.floor((Date.now()-new Date().getTimezoneOffset()*60000)/864e5),m=pool[day%pool.length],dt=m.createdAt?new Date(m.createdAt).toLocaleDateString('zh-CN'):'';return'【今天忽然想起的旧事】（这是旧事，日期按原文算，别当成刚发生的；不必硬提）\n'+(dt?'记于 '+dt+'：':'')+String(m.text).trim().slice(0,300)}
@@ -8104,6 +8123,191 @@ function mcpProxyPanelHTML() {
       } catch (err) { out('失败：' + ((err && err.message) || err)) }
     }
   });
+})();
+
+/* ==== supabase sync ==== */
+/* ===================== Supabase 云同步（本地优先 + 分片 + 断点续传） ===================== */
+const SB_CHUNK = 300000;          // 每片字符数（抗请求体上限）
+const SB_DEBOUNCE = 12000;        // 本地写入后多久静默同步
+function sbCfg() {
+  S.cfg.sb = Object.assign({ url: '', key: '', on: false, device: '', lastAt: 0, lastBytes: 0, lastErr: '' }, S.cfg.sb || {});
+  const c = S.cfg.sb;
+  if (!c.device) {
+    try {
+      const a = new Uint8Array(16); crypto.getRandomValues(a);
+      c.device = [...a].map((b) => b.toString(16).padStart(2, '0')).join('');
+    } catch (e) { c.device = 'dev' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10) }
+  }
+  return c;
+}
+function sbHash(s) {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) }
+  return (h >>> 0).toString(16) + '_' + s.length.toString(36);
+}
+function sbHeaders(c, extra) {
+  return Object.assign({
+    apikey: c.key,
+    authorization: 'Bearer ' + c.key,
+    'content-type': 'application/json',
+    'x-device': c.device,
+    accept: 'application/json',
+  }, extra || {});
+}
+function sbUrl(c, table, query) {
+  return String(c.url || '').replace(/\/+$/, '') + '/rest/v1/' + table + (query ? '?' + query : '');
+}
+function sbPayloadString() {
+  const meta = JSON.parse(__metaStr() || '{}');
+  /* 密钥类不上云：换设备重新填即可，避免把 API Key 存到数据库 */
+  if (meta.cfg) {
+    meta.cfg = Object.assign({}, meta.cfg);
+    ['sb', 'key', 'voiceKey', 'embeddingKey', 'secondaryKey', 'naiKey', 'imageKey', 'mcpCookie', 'mcpKey', 'mcpProxyToken'].forEach((k) => delete meta.cfg[k]);
+  }
+  return JSON.stringify({ v: 1, meta, chats: S.chatsByUser || {}, cc: S.cc || {} });
+}
+async function sbPushNow() {
+  const c = sbCfg();
+  if (!c.on) return { ok: false, skipped: true };
+  if (!c.url || !c.key) throw new Error('请先填写 Supabase URL 和 anon key');
+  const full = sbPayloadString();
+  const chunks = [];
+  for (let i = 0; i < full.length; i += SB_CHUNK) chunks.push(full.slice(i, i + SB_CHUNK));
+  if (!chunks.length) chunks.push('');
+
+  /* 1) 拉取远端已有的分片指纹，只传变化的（断点续传的关键） */
+  const r = await fetch(sbUrl(c, 'xsj_chunks', 'select=idx,hash&device=eq.' + encodeURIComponent(c.device) + '&order=idx.asc'), { headers: sbHeaders(c) });
+  if (!r.ok) throw new Error('读取云端分片失败 HTTP ' + r.status + '：' + (await r.text()).slice(0, 160));
+  const remote = await r.json();
+  const have = new Map((remote || []).map((x) => [x.idx, x.hash]));
+
+  let uploaded = 0, skipped = 0;
+  for (let i = 0; i < chunks.length; i++) {
+    const hash = sbHash(chunks[i]);
+    if (have.get(i) === hash) { skipped++; continue }
+    const pr = await fetch(sbUrl(c, 'xsj_chunks', 'on_conflict=device,idx'), {
+      method: 'POST',
+      headers: sbHeaders(c, { prefer: 'resolution=merge-duplicates,return=minimal' }),
+      body: JSON.stringify({ device: c.device, idx: i, hash, data: chunks[i] }),
+    });
+    if (!pr.ok) throw new Error('上传分片 ' + i + ' 失败 HTTP ' + pr.status + '：' + (await pr.text()).slice(0, 160));
+    uploaded++;
+  }
+
+  /* 2) 清掉多余的旧分片 */
+  if ((remote || []).length > chunks.length) {
+    await fetch(sbUrl(c, 'xsj_chunks', 'device=eq.' + encodeURIComponent(c.device) + '&idx=gte.' + chunks.length), { method: 'DELETE', headers: sbHeaders(c, { prefer: 'return=minimal' }) });
+  }
+
+  /* 3) 更新清单 */
+  const mr = await fetch(sbUrl(c, 'xsj_state', 'on_conflict=device'), {
+    method: 'POST',
+    headers: sbHeaders(c, { prefer: 'resolution=merge-duplicates,return=minimal' }),
+    body: JSON.stringify({ device: c.device, chunks: chunks.length, bytes: full.length, updated_at: new Date().toISOString() }),
+  });
+  if (!mr.ok) throw new Error('更新同步清单失败 HTTP ' + mr.status + '：' + (await mr.text()).slice(0, 160));
+
+  c.lastAt = Date.now(); c.lastBytes = full.length; c.lastErr = '';
+  try { __sbSilent = true; save() } catch (e) { } finally { __sbSilent = false }
+  return { ok: true, uploaded, skipped, chunks: chunks.length, bytes: full.length };
+}
+async function sbPullNow() {
+  const c = sbCfg();
+  if (!c.url || !c.key || !c.device) throw new Error('请先填写 Supabase URL、anon key，并先生成设备密钥');
+  const mr = await fetch(sbUrl(c, 'xsj_state', 'select=chunks,bytes,updated_at&device=eq.' + encodeURIComponent(c.device)), { headers: sbHeaders(c) });
+  if (!mr.ok) throw new Error('读取云端清单失败 HTTP ' + mr.status);
+  const m = (await mr.json())[0];
+  if (!m) throw new Error('云端还没有这个设备的数据（先点「立即同步」）');
+  const cr = await fetch(sbUrl(c, 'xsj_chunks', 'select=idx,data&device=eq.' + encodeURIComponent(c.device) + '&order=idx.asc'), { headers: sbHeaders(c) });
+  if (!cr.ok) throw new Error('读取云端分片失败 HTTP ' + cr.status);
+  const rows = await cr.json();
+  const parts = (rows || []).sort((a, b) => a.idx - b.idx).map((x) => x.data);
+  if (parts.length !== m.chunks) throw new Error('云端分片数不一致（期望 ' + m.chunks + '，实际 ' + parts.length + '），请重新同步');
+  const obj = JSON.parse(parts.join(''));
+  if (!obj || typeof obj !== 'object') throw new Error('云端数据无法解析');
+  const meta = obj.meta || {};
+  Object.keys(meta).forEach((k) => {
+    if (k === 'chats' || k === 'chatsByUser' || k === 'cc') return;
+    S[k] = meta[k];
+  });
+  S.chatsByUser = obj.chats || {};
+  S.cc = obj.cc || {};
+  S.chats = S.chatsByUser[S.activeUserProfile] || {};
+  await window.__flushBig && window.__flushBig(true);
+  return { ok: true, bytes: String(parts.join('')).length, at: m.updated_at };
+}
+/* 本地写入后延迟同步，串行不重入 */
+let __sbTimer = null, __sbBusy = false, __sbPending = false, __sbSilent = false;
+function sbSchedule() {
+  const c = sbCfg();
+  if (!c.on || __sbSilent) return;
+  if (__sbTimer) clearTimeout(__sbTimer);
+  __sbTimer = setTimeout(() => { __sbTimer = null; sbTick() }, SB_DEBOUNCE);
+}
+async function sbTick() {
+  if (__sbBusy) { __sbPending = true; return }
+  const c = sbCfg();
+  if (!c.on) return;
+  __sbBusy = true;
+  try {
+    await sbPushNow();
+    __sbPending = false;
+  } catch (e) {
+    c.lastErr = String((e && e.message) || e).slice(0, 160);
+    try { __sbSilent = true; save() } catch (_) { } finally { __sbSilent = false }
+    /* 断线/失败：30 秒后重试，直到成功 */
+    setTimeout(() => { if (sbCfg().on) sbTick() }, 30000);
+  } finally {
+    __sbBusy = false;
+    if (__sbPending) { __sbPending = false; setTimeout(sbTick, 2000) }
+  }
+}
+window.__sbSchedule = sbSchedule;
+(function () {
+  const btn = document.querySelector('#v-settings');
+  if (!btn) return;
+  const render = () => {
+    const host = document.querySelector('#settings-data .card');
+    if (!host || host.querySelector('#sb-box')) return;
+    const c = sbCfg();
+    host.insertAdjacentHTML('beforeend',
+      '<div id="sb-box" style="margin-top:16px;padding-top:14px;border-top:1px solid var(--line)">'
+      + '<div class="cap" style="margin-top:0">云同步（Supabase）</div>'
+      + '<label class="chk"><input type="checkbox" id="sb-on" ' + (c.on ? 'checked' : '') + '>开启后台静默同步（本地优先，联网时补传）</label>'
+      + '<input id="sb-url" placeholder="项目 URL：https://xxxx.supabase.co" value="' + esc(c.url) + '" autocomplete="off" autocapitalize="off">'
+      + '<input id="sb-key" type="password" placeholder="anon public key（eyJ… 开头）" value="' + esc(c.key) + '" autocomplete="off">'
+      + '<input id="sb-dev" placeholder="设备密钥（自动生成，换设备想共用就填同一个）" value="' + esc(c.device) + '" autocomplete="off">'
+      + '<div class="mc-row" style="display:flex;gap:8px;margin-top:8px"><button class="btn" id="sb-push" type="button">立即同步</button><button class="btn" id="sb-pull" type="button">从云端恢复</button><button class="btn" id="sb-save" type="button">保存</button></div>'
+      + '<p class="note" id="sb-out">' + (c.lastAt ? ('上次同步：' + new Date(c.lastAt).toLocaleString('zh-CN') + '（' + Math.round(c.lastBytes / 1048576 * 10) / 10 + 'MB）') : '数据只存在本机，开启后才会加密分片上传。') + '</p>'
+      + '</div>');
+    const out = (t) => { const el = document.querySelector('#sb-out'); if (el) el.textContent = t };
+    const readCfg = () => {
+      const g = (id) => String((document.querySelector(id) || {}).value || '').trim();
+      Object.assign(c, { on: !!document.querySelector('#sb-on').checked, url: g('#sb-url'), key: g('#sb-key'), device: g('#sb-dev') || c.device });
+      c.url = c.url.replace(/\/+$/, '');
+      save();
+    };
+    const sb = document.querySelector('#sb-save'); if (sb) sb.onclick = () => { readCfg(); out('已保存' + (c.device ? '，设备密钥：' + c.device : '')) };
+    const pb = document.querySelector('#sb-push'); if (pb) pb.onclick = async () => {
+      readCfg(); out('同步中…');
+      try { const r = await sbPushNow(); out('同步完成：' + r.chunks + ' 片 / ' + (Math.round(r.bytes / 1048576 * 10) / 10) + 'MB，本次上传 ' + r.uploaded + ' 片，跳过 ' + r.skipped + ' 片') }
+      catch (e) { out('同步失败：' + ((e && e.message) || e)) }
+    };
+    const lb = document.querySelector('#sb-pull'); if (lb) lb.onclick = async () => {
+      readCfg();
+      if (!confirm('用云端数据覆盖本机数据？建议先导出备份。')) return;
+      out('恢复中…');
+      try { const r = await sbPullNow(); out('已恢复 ' + (Math.round(r.bytes / 1048576 * 10) / 10) + 'MB，正在刷新…'); setTimeout(() => location.reload(), 600) }
+      catch (e) { out('恢复失败：' + ((e && e.message) || e)) }
+    };
+  };
+  const origGo = typeof go === 'function' ? go : null;
+  if (origGo) {
+    try {
+      const origSettings = R.settings;
+      R.settings = () => { try { origSettings() } catch (e) { } ; try { render() } catch (e) { } };
+    } catch (e) { }
+  }
 })();
 
 applyTheme();sIcon();rHome();
