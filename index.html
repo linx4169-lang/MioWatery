@@ -8055,7 +8055,8 @@ async function mcpProxyCall(opts) {
   const key = String(S.cfg.mcpKey || '').trim();
   if (key) fwd['Authorization'] = /^bearer\s/i.test(key) ? key : 'Bearer ' + key;
   const payload = { url: target, method: (opts && opts.method) || 'POST', headers: fwd, body: (opts && opts.body) || {}, timeoutMs: (opts && opts.timeoutMs) || 20000 };
-  const r = await fetch(base + '/api/mcp', { method: 'POST', headers, body: JSON.stringify(payload) });
+  const endpoint = /\/functions\//.test(base) || /\/api\/mcp$/.test(base) ? base : base + '/api/mcp';
+  const r = await fetch(endpoint, { method: 'POST', headers, body: JSON.stringify(payload) });
   const text = await r.text();
   if (!r.ok) throw new Error('代理 HTTP ' + r.status + '：' + text.slice(0, 200));
   try { return JSON.parse(text) } catch (e) { return { raw: text } }
@@ -8157,7 +8158,7 @@ function sbHeaders(c, extra) {
 function sbProxyBase(c) {
   const p = String(c.proxy || '').replace(/\/+$/, '');
   if (!p) return '';
-  if (/\/api\/sb$/.test(p) || /\/functions\/v1\/\w+$/.test(p)) return p;
+  if (/\/api\/sb$/.test(p) || /\/functions\//.test(p)) return p;
   return p + '/api/sb';
 }
 function sbUrl(c, table, query) {
